@@ -1,0 +1,506 @@
+{
+  "reviewStatus": "draft",
+  "reviewNote": "Drafted from public NDRRMC, PAGASA, PHIVOLCS, BFP and Philippine Red Cross guidance. Must be reviewed by the Janiuay MDRRMO before release. Filipino and Hiligaynon text needs review by a native speaker.",
+
+  "phaseLabels": {
+    "before": { "en": "Before", "fil": "Bago", "hil": "Antes" },
+    "during": { "en": "During", "fil": "Habang", "hil": "Samtang" },
+    "after": { "en": "After", "fil": "Pagkatapos", "hil": "Pagkatapos" },
+    "dont": { "en": "Do not", "fil": "Iwasan", "hil": "Indi buhaton" }
+  },
+
+  "hazards": [
+    {
+      "id": "typhoon",
+      "icon": "cyclone",
+      "title": { "en": "Typhoon", "fil": "Bagyo", "hil": "Bagyo" },
+      "summary": {
+        "en": "Strong winds and heavy rain. Prepare early and evacuate before the storm arrives.",
+        "fil": "Malakas na hangin at ulan. Maghanda nang maaga at lumikas bago dumating ang bagyo.",
+        "hil": "Kusog nga hangin kag ulan. Maghanda sing aga kag mag-evacuate antes mag-abot ang bagyo."
+      },
+      "before": [
+        {
+          "en": "Follow PAGASA bulletins and MDRRMO announcements.",
+          "fil": "Sundan ang mga bulletin ng PAGASA at anunsyo ng MDRRMO.",
+          "hil": "Pamatii ang mga bulletin sang PAGASA kag pahibalo sang MDRRMO."
+        },
+        {
+          "en": "Pack your go-bag and charge phones and power banks.",
+          "fil": "Ihanda ang go-bag at i-charge ang mga cellphone at power bank.",
+          "hil": "Andama ang imo go-bag kag i-charge ang cellphone kag power bank."
+        },
+        {
+          "en": "Secure loose objects and roofing. Know your evacuation center and route.",
+          "fil": "Itali o ligtasin ang mga bagay na maaaring liparin at ang bubong. Alamin ang evacuation center at daan papunta rito.",
+          "hil": "Ihigot ang mga butang nga mahangin kag ang atop. Tan-awa ang evacuation center kag dalanon padulong didto."
+        }
+      ],
+      "during": [
+        {
+          "en": "If told to evacuate, go early, in daylight, before the winds get strong.",
+          "fil": "Kung pinalilikas, lumikas nang maaga, sa liwanag ng araw, bago lumakas ang hangin.",
+          "hil": "Kon ginapa-evacuate, mag-evacuate sing aga, sa adlaw, antes magkusog ang hangin."
+        },
+        {
+          "en": "Stay indoors, away from windows and doors.",
+          "fil": "Manatili sa loob ng bahay, malayo sa mga bintana at pinto.",
+          "hil": "Magpabilin sa sulod sang balay, palayo sa mga bintana kag purtahan."
+        },
+        {
+          "en": "Keep a radio or phone on for updates.",
+          "fil": "Panatilihing bukas ang radyo o cellphone para sa mga update.",
+          "hil": "Pabilin nga bukas ang radyo ukon cellphone para sa mga balita."
+        }
+      ],
+      "after": [
+        {
+          "en": "Wait for the official all-clear before going home.",
+          "fil": "Hintayin ang opisyal na pahayag na ligtas na bago umuwi.",
+          "hil": "Hulaton ang opisyal nga pahayag nga luwas na antes magpauli."
+        },
+        {
+          "en": "Stay away from fallen power lines and damaged structures.",
+          "fil": "Lumayo sa mga natumbang linya ng kuryente at sirang gusali.",
+          "hil": "Palayo sa mga natumba nga linya sang kuryente kag nadaut nga balay."
+        },
+        {
+          "en": "If unsure the water is clean, boil it before drinking.",
+          "fil": "Kung hindi tiyak na malinis ang tubig, pakuluan muna bago inumin.",
+          "hil": "Kon indi sigurado nga malinis ang tubig, pakulohon una antes inumon."
+        }
+      ],
+      "dont": [
+        {
+          "en": "Do not cross flooded roads or rivers.",
+          "fil": "Huwag tumawid sa binahang daan o ilog.",
+          "hil": "Indi magtabok sa nabahaan nga dalan ukon subang."
+        },
+        {
+          "en": "Do not go out during the calm \"eye\" of the storm. Strong winds return.",
+          "fil": "Huwag lumabas sa tahimik na \"mata\" ng bagyo. Babalik ang malakas na hangin.",
+          "hil": "Indi paggua sa kalma nga \"mata\" sang bagyo. Mabalik ang kusog nga hangin."
+        }
+      ]
+    },
+    {
+      "id": "flood",
+      "icon": "flood",
+      "title": { "en": "Flood", "fil": "Baha", "hil": "Baha" },
+      "summary": {
+        "en": "Water can rise fast. Move to higher ground early and stay out of floodwater.",
+        "fil": "Mabilis tumaas ang tubig. Lumipat nang maaga sa mataas na lugar at iwasan ang baha.",
+        "hil": "Madasig magtaas ang tubig. Lumipat sing aga sa mataas nga lugar kag likawi ang baha."
+      },
+      "before": [
+        {
+          "en": "Know if your home is in a flood-prone area and where the nearest high ground is.",
+          "fil": "Alamin kung ang inyong bahay ay nasa lugar na madalas bahain at kung nasaan ang pinakamalapit na mataas na lugar.",
+          "hil": "Tan-awa kon ang inyo balay yara sa lugar nga ginabahaan kag diin ang pinakamalapit nga mataas nga lugar."
+        },
+        {
+          "en": "Keep documents, medicine and your go-bag in a high, dry place.",
+          "fil": "Ilagay ang mga dokumento, gamot at go-bag sa mataas at tuyong lugar.",
+          "hil": "Butang ang mga dokumento, tambal kag go-bag sa mataas kag uga nga lugar."
+        },
+        {
+          "en": "Watch for warning signs: long heavy rain and rising rivers.",
+          "fil": "Bantayan ang mga senyales: matagal na malakas na ulan at tumataas na ilog.",
+          "hil": "Bantayi ang mga senyales: malawig nga kusog nga ulan kag nagataas nga subang."
+        }
+      ],
+      "during": [
+        {
+          "en": "Move to higher ground right away. Do not wait for the water to reach your home.",
+          "fil": "Lumipat agad sa mataas na lugar. Huwag hintayin na umabot ang tubig sa bahay.",
+          "hil": "Lumipat dayon sa mataas nga lugar. Indi paghulata nga maabot ang tubig sa balay."
+        },
+        {
+          "en": "If it is safe and dry, switch off the electricity at the main switch.",
+          "fil": "Kung ligtas at tuyo, patayin ang kuryente sa main switch.",
+          "hil": "Kon luwas kag uga, patya ang kuryente sa main switch."
+        },
+        {
+          "en": "Help children, older people and people with disabilities first.",
+          "fil": "Tulungan muna ang mga bata, matatanda at may kapansanan.",
+          "hil": "Buligi anay ang mga kabataan, tigulang kag may kapansanan."
+        }
+      ],
+      "after": [
+        {
+          "en": "Return only when authorities say it is safe.",
+          "fil": "Umuwi lamang kapag sinabi ng mga awtoridad na ligtas na.",
+          "hil": "Magpauli lamang kon ginsiling sang mga awtoridad nga luwas na."
+        },
+        {
+          "en": "If you waded in floodwater, see a health worker about preventing leptospirosis.",
+          "fil": "Kung lumusong ka sa baha, magpakonsulta sa health worker tungkol sa pag-iwas sa leptospirosis.",
+          "hil": "Kon nagtabok ka sa baha, magpakonsulta sa health worker parte sa pagpunggong sang leptospirosis."
+        },
+        {
+          "en": "Watch out for debris, snakes and weakened floors.",
+          "fil": "Mag-ingat sa mga kalat, ahas at mahinang sahig.",
+          "hil": "Mag-amat sa mga basura, man-og kag huyang nga salog."
+        }
+      ],
+      "dont": [
+        {
+          "en": "Do not walk, swim or drive through floodwater. Moving water can sweep people and vehicles away.",
+          "fil": "Huwag maglakad, lumangoy o magmaneho sa baha. Kayang tangayin ng agos ang tao at sasakyan.",
+          "hil": "Indi maglakat, maglangoy ukon magmaneho sa baha. Mahimo madala sang sulog ang tawo kag sakyanan."
+        },
+        {
+          "en": "Do not touch electrical appliances or wires while wet.",
+          "fil": "Huwag hawakan ang mga kagamitang de-kuryente o kable habang basa.",
+          "hil": "Indi paghakoti ang mga gamit nga de-kuryente ukon kable samtang basa."
+        }
+      ]
+    },
+    {
+      "id": "earthquake",
+      "icon": "earthquake",
+      "title": { "en": "Earthquake", "fil": "Lindol", "hil": "Linog" },
+      "summary": {
+        "en": "Shaking comes without warning. Drop, cover and hold on, then move to open ground.",
+        "fil": "Walang babala ang pagyanig. Dapa, takip at kapit, saka lumipat sa bukas na lugar.",
+        "hil": "Wala sing pasidaan ang linog. Dapa, taklob kag kapyot, dayon lumipat sa bukas nga lugar."
+      },
+      "before": [
+        {
+          "en": "Secure tall furniture and heavy objects to the wall.",
+          "fil": "Ikabit sa dingding ang matataas na kasangkapan at mabibigat na bagay.",
+          "hil": "Ikabit sa dingding ang mataas nga muebles kag mabug-at nga mga butang."
+        },
+        {
+          "en": "Practice Drop, Cover and Hold On with your family.",
+          "fil": "Magsanay ng Dapa, Takip at Kapit kasama ang pamilya.",
+          "hil": "Magsanay sang Dapa, Taklob kag Kapyot upod ang pamilya."
+        },
+        {
+          "en": "Agree on an open meeting place outside. Keep your go-bag near the exit.",
+          "fil": "Magkasundo sa bukas na tagpuan sa labas. Ilagay ang go-bag malapit sa labasan.",
+          "hil": "Magkasugot sa bukas nga tagboan sa guwa. Butang ang go-bag malapit sa guwaan."
+        }
+      ],
+      "during": [
+        {
+          "en": "DROP to your hands and knees, COVER your head and neck under a sturdy table, HOLD ON.",
+          "fil": "DAPA sa kamay at tuhod, TAKIPAN ang ulo at leeg sa ilalim ng matibay na mesa, KAPIT.",
+          "hil": "DAPA sa kamot kag tuhod, TAKLOBI ang ulo kag likod sa idalom sang matibay nga lamesa, KAPYOT."
+        },
+        {
+          "en": "Stay away from windows, glass and things that can fall.",
+          "fil": "Lumayo sa mga bintana, salamin at mga bagay na maaaring mahulog.",
+          "hil": "Palayo sa mga bintana, salamin kag mga butang nga mahimo mahulog."
+        },
+        {
+          "en": "Outside, move to an open area away from buildings, trees and power lines.",
+          "fil": "Sa labas, pumunta sa bukas na lugar na malayo sa gusali, puno at linya ng kuryente.",
+          "hil": "Sa guwa, magpadulong sa bukas nga lugar nga malayo sa balay, kahoy kag linya sang kuryente."
+        }
+      ],
+      "after": [
+        {
+          "en": "Expect aftershocks. Drop, cover and hold on again each time.",
+          "fil": "Asahan ang mga aftershock. Dapa, takip at kapit sa bawat pagyanig.",
+          "hil": "Laumon ang mga aftershock. Dapa, taklob kag kapyot sa kada linog."
+        },
+        {
+          "en": "Check yourself and others for injuries. Call 911 for serious ones.",
+          "fil": "Suriin ang sarili at iba kung may sugat. Tumawag sa 911 para sa malubha.",
+          "hil": "Usisa ang imo kaugalingon kag iban kon may samad. Tawag sa 911 para sa grabe."
+        },
+        {
+          "en": "Leave damaged buildings carefully and go to open ground.",
+          "fil": "Lumabas nang maingat sa sirang gusali at pumunta sa bukas na lugar.",
+          "hil": "Guwa nga may pag-amat sa nadaut nga balay kag pakadto sa bukas nga lugar."
+        }
+      ],
+      "dont": [
+        {
+          "en": "Do not run outside during the shaking. Falling debris is the danger.",
+          "fil": "Huwag tumakbo palabas habang umuuga. Ang mga nahuhulog na bagay ang panganib.",
+          "hil": "Indi dalagan paguwa samtang naglinog. Ang mga nahuhulog nga butang ang katalagman."
+        },
+        {
+          "en": "Do not use elevators.",
+          "fil": "Huwag gumamit ng elevator.",
+          "hil": "Indi gumamit sang elevator."
+        }
+      ]
+    },
+    {
+      "id": "landslide",
+      "icon": "landslide",
+      "title": { "en": "Landslide", "fil": "Pagguho ng lupa", "hil": "Landslide" },
+      "summary": {
+        "en": "Steep slopes can fail after long rain. Leave early when you see the warning signs.",
+        "fil": "Maaaring gumuho ang matatarik na dalisdis pagkatapos ng matagal na ulan. Lumikas nang maaga kapag may senyales.",
+        "hil": "Mahimo maguba ang matarik nga bakilid pagkatapos sang malawig nga ulan. Mag-evacuate sing aga kon may senyales."
+      },
+      "before": [
+        {
+          "en": "Find out if your home is on or below a steep slope.",
+          "fil": "Alamin kung ang bahay ay nasa o sa ibaba ng matarik na dalisdis.",
+          "hil": "Tan-awa kon ang balay yara sa ukon sa idalom sang matarik nga bakilid."
+        },
+        {
+          "en": "Learn the signs: cracks in the ground, tilting trees or poles, muddy spring water.",
+          "fil": "Alamin ang mga senyales: bitak sa lupa, nakatagilid na puno o poste, maputik na tubig sa bukal.",
+          "hil": "Kilalaha ang mga senyales: bitak sa duta, nakatagilid nga kahoy ukon poste, malapok nga tubig sa bukal."
+        },
+        {
+          "en": "In high-risk areas, evacuate early during long, heavy rain.",
+          "fil": "Sa mga lugar na mataas ang panganib, lumikas nang maaga kapag matagal ang malakas na ulan.",
+          "hil": "Sa mga lugar nga mataas ang katalagman, mag-evacuate sing aga kon malawig ang kusog nga ulan."
+        }
+      ],
+      "during": [
+        {
+          "en": "Move away quickly, to the side of the slide path and to higher, stable ground.",
+          "fil": "Lumayo agad, sa gilid ng daanan ng guho at sa mataas at matatag na lugar.",
+          "hil": "Palayo dayon, sa kilid sang dalanon sang guba kag sa mataas kag matag-ok nga lugar."
+        },
+        {
+          "en": "Listen for rumbling or cracking sounds. They mean it is starting.",
+          "fil": "Making sa dagundong o lagitik. Ibig sabihin ay nagsisimula na ito.",
+          "hil": "Pamati sa dagundong ukon lagitik. Buot silingon nagasugod na ini."
+        },
+        {
+          "en": "If you cannot escape, curl up and protect your head.",
+          "fil": "Kung hindi makatakas, magkulubot at protektahan ang ulo.",
+          "hil": "Kon indi makapalagyo, magkulob kag protektahi ang ulo."
+        }
+      ],
+      "after": [
+        {
+          "en": "Stay away from the slide area. More slides can follow.",
+          "fil": "Lumayo sa lugar ng guho. Maaaring may sumunod pa.",
+          "hil": "Palayo sa lugar sang guba. Mahimo may masunod pa."
+        },
+        {
+          "en": "Report the slide to the MDRRMO.",
+          "fil": "Iulat ang guho sa MDRRMO.",
+          "hil": "Ireport ang guba sa MDRRMO."
+        },
+        {
+          "en": "Call for rescuers if someone is trapped. Do not enter the unstable area yourself.",
+          "fil": "Tumawag ng rescuer kung may na-trap. Huwag pumasok sa hindi matatag na lugar.",
+          "hil": "Tawag sang rescuer kon may nakulong. Indi pagsulod sa indi matag-ok nga lugar."
+        }
+      ],
+      "dont": [
+        {
+          "en": "Do not cross the path of moving mud, rocks or debris.",
+          "fil": "Huwag tumawid sa daanan ng gumagalaw na putik, bato o kalat.",
+          "hil": "Indi magtabok sa dalanon sang nagalihok nga lapok, bato ukon kalat."
+        },
+        {
+          "en": "Do not return to the area until it is declared safe.",
+          "fil": "Huwag bumalik sa lugar hangga't hindi idinedeklarang ligtas.",
+          "hil": "Indi magbalik sa lugar tubtob wala ginadeklara nga luwas."
+        }
+      ]
+    },
+    {
+      "id": "fire",
+      "icon": "fire",
+      "title": { "en": "Fire", "fil": "Sunog", "hil": "Sunog" },
+      "summary": {
+        "en": "Fire and smoke spread fast. Get out, stay out, and call for help.",
+        "fil": "Mabilis kumalat ang apoy at usok. Lumabas, huwag bumalik, at tumawag ng tulong.",
+        "hil": "Madasig magkalat ang kalayo kag alingasaw. Guwa, indi magbalik, kag tumawag sang bulig."
+      },
+      "before": [
+        {
+          "en": "Keep exits clear and know two ways out of every room.",
+          "fil": "Panatilihing bukas ang mga labasan at alamin ang dalawang daan palabas sa bawat silid.",
+          "hil": "Pabilin nga bukas ang mga guwaan kag tan-awa ang duha ka dalan paguwa sa kada kuwarto."
+        },
+        {
+          "en": "Check wiring, stoves and LPG for damage or leaks.",
+          "fil": "Suriin ang kableng de-kuryente, kalan at LPG kung may sira o tagas.",
+          "hil": "Usisa ang kable, kalan kag LPG kon may sira ukon tulo."
+        },
+        {
+          "en": "Keep 911 saved, and agree on a family meeting place outside.",
+          "fil": "I-save ang 911 at magkasundo sa tagpuan ng pamilya sa labas.",
+          "hil": "I-save ang 911 kag magkasugot sa tagboan sang pamilya sa guwa."
+        }
+      ],
+      "during": [
+        {
+          "en": "Get out and stay out. Crawl low under smoke.",
+          "fil": "Lumabas at huwag bumalik. Gumapang nang mababa sa ilalim ng usok.",
+          "hil": "Guwa kag indi magbalik. Gumapang nga mababa sa idalom sang alingasaw."
+        },
+        {
+          "en": "Feel a door with the back of your hand. If hot, use another way out.",
+          "fil": "Damhin ang pinto gamit ang likod ng kamay. Kung mainit, humanap ng ibang labasan.",
+          "hil": "Hikapa ang purtahan sang likod sang kamot. Kon mainit, pangita sang iban nga guwaan."
+        },
+        {
+          "en": "If your clothes catch fire: stop, drop and roll.",
+          "fil": "Kung nagliyab ang damit: tumigil, dumapa at gumulong.",
+          "hil": "Kon nagkalayo ang bayo: untat, dapa kag magligid-ligid."
+        }
+      ],
+      "after": [
+        {
+          "en": "Do not go back inside until the fire officers say it is safe.",
+          "fil": "Huwag bumalik sa loob hangga't hindi sinasabi ng bumbero na ligtas.",
+          "hil": "Indi magbalik sa sulod tubtob wala ginasiling sang bumbero nga luwas."
+        },
+        {
+          "en": "Get medical help for burns and for breathing in smoke.",
+          "fil": "Magpatingin sa doktor para sa paso at pagkalanghap ng usok.",
+          "hil": "Magpatan-aw sa doktor para sa paso kag pagkalanghap sang alingasaw."
+        },
+        {
+          "en": "Tell the MDRRMO or barangay if you need shelter.",
+          "fil": "Sabihin sa MDRRMO o barangay kung kailangan mo ng matutuluyan.",
+          "hil": "Sulti sa MDRRMO ukon barangay kon kinahanglan mo sang silungan."
+        }
+      ],
+      "dont": [
+        {
+          "en": "Do not go back inside for belongings.",
+          "fil": "Huwag bumalik sa loob para kumuha ng gamit.",
+          "hil": "Indi magbalik sa sulod sa pagkuha sang gamit."
+        },
+        {
+          "en": "Do not use elevators.",
+          "fil": "Huwag gumamit ng elevator.",
+          "hil": "Indi gumamit sang elevator."
+        }
+      ]
+    }
+  ],
+
+  "tips": [
+    {
+      "en": "Keep your phone charged. A power bank is part of your go-bag.",
+      "fil": "Panatilihing naka-charge ang cellphone. Bahagi ng go-bag ang power bank.",
+      "hil": "Pabilin nga naka-charge ang cellphone. Bahin sang go-bag ang power bank."
+    },
+    {
+      "en": "Know your nearest evacuation center before you need it.",
+      "fil": "Alamin ang pinakamalapit na evacuation center bago mo ito kailanganin.",
+      "hil": "Tan-awa ang pinakamalapit nga evacuation center antes mo ini kinahanglan."
+    },
+    {
+      "en": "Agree on a family meeting place in case you get separated.",
+      "fil": "Magkasundo sa tagpuan ng pamilya kung sakaling magkahiwalay.",
+      "hil": "Magkasugot sa tagboan sang pamilya kon magkahiwalay."
+    },
+    {
+      "en": "Keep copies of important documents in a waterproof bag.",
+      "fil": "Ilagay ang kopya ng mahahalagang dokumento sa waterproof na bag.",
+      "hil": "Butang ang kopya sang importante nga dokumento sa waterproof nga bag."
+    },
+    {
+      "en": "Pack at least three days of water and food per person.",
+      "fil": "Mag-impake ng tubig at pagkain na sapat para sa hindi bababa sa tatlong araw bawat tao.",
+      "hil": "Mag-impake sang tubig kag pagkaon nga igo sa indi mubu sa tatlo ka adlaw kada tawo."
+    },
+    {
+      "en": "Do not wait for the water to reach your door. Evacuate early.",
+      "fil": "Huwag hintayin na umabot ang tubig sa pintuan. Lumikas nang maaga.",
+      "hil": "Indi paghulata nga maabot ang tubig sa purtahan. Mag-evacuate sing aga."
+    },
+    {
+      "en": "Take medicine for at least a week if someone at home needs it daily.",
+      "fil": "Magdala ng gamot na sapat para sa isang linggo kung may araw-araw na umiinom nito.",
+      "hil": "Magdala sang tambal nga igo sa isa ka semana kon may adlaw-adlaw nga gainom sini."
+    },
+    {
+      "en": "Check on neighbors who live alone, older people and people with disabilities.",
+      "fil": "Kumustahin ang mga kapitbahay na mag-isa, matatanda at may kapansanan.",
+      "hil": "Kumustaha ang mga kaingod nga isa lang, tigulang kag may kapansanan."
+    },
+    {
+      "en": "Listen to the MDRRMO and barangay. Official instructions come first.",
+      "fil": "Making sa MDRRMO at barangay. Mauuna ang opisyal na tagubilin.",
+      "hil": "Pamati sa MDRRMO kag barangay. Nagaunang ang opisyal nga panugon."
+    },
+    {
+      "en": "Wear closed shoes when you evacuate. Broken glass and debris hide in water.",
+      "fil": "Magsuot ng saradong sapatos sa paglikas. Nakatago sa tubig ang basag na salamin at kalat.",
+      "hil": "Magsuot sang saradong sapatos sa pag-evacuate. Nakatago sa tubig ang nabali nga salamin kag basura."
+    }
+  ],
+
+  "goBag": [
+    { "id": "water", "en": "Drinking water", "fil": "Inuming tubig", "hil": "Inumon nga tubig" },
+    { "id": "food", "en": "Ready-to-eat food", "fil": "Pagkaing handa nang kainin", "hil": "Pagkaon nga handa na kaunon" },
+    { "id": "firstaid", "en": "First-aid kit", "fil": "First-aid kit", "hil": "First-aid kit" },
+    { "id": "medicine", "en": "Personal medicine", "fil": "Personal na gamot", "hil": "Personal nga tambal" },
+    { "id": "documents", "en": "Copies of IDs and documents in a waterproof bag", "fil": "Kopya ng ID at dokumento sa waterproof na bag", "hil": "Kopya sang ID kag dokumento sa waterproof nga bag" },
+    { "id": "flashlight", "en": "Flashlight and spare batteries", "fil": "Flashlight at ekstrang baterya", "hil": "Flashlight kag dugang nga baterya" },
+    { "id": "powerbank", "en": "Phone and power bank", "fil": "Cellphone at power bank", "hil": "Cellphone kag power bank" },
+    { "id": "radio", "en": "Battery-powered radio", "fil": "Radyong de-baterya", "hil": "Radyo nga de-baterya" },
+    { "id": "clothes", "en": "Change of clothes and a blanket", "fil": "Pamalit na damit at kumot", "hil": "Pamalit nga bayo kag habol" },
+    { "id": "hygiene", "en": "Soap, toothbrush and hygiene items", "fil": "Sabon, sipilyo at gamit sa kalinisan", "hil": "Sabon, sipilyo kag gamit sa kalimpyo" },
+    { "id": "whistle", "en": "Whistle to signal for help", "fil": "Pito para humingi ng tulong", "hil": "Pito sa paghangyo sang bulig" },
+    { "id": "cash", "en": "Some cash in small bills", "fil": "Kaunting pera sa maliliit na barya at papel", "hil": "Diutay nga kwarta sa gagmay nga sinsilyo kag papel" }
+  ],
+
+  "windSignals": [
+    {
+      "level": 1,
+      "winds": "39 to 61 km/h",
+      "lead": "within 36 hours",
+      "threat": { "en": "Minimal to minor threat to life and property.", "fil": "Bahagya hanggang maliit na banta sa buhay at ari-arian.", "hil": "Diutay hasta gamay nga katalagman sa kabuhi kag pagkabutang." },
+      "do": { "en": "Follow updates and start preparing.", "fil": "Sumubaybay sa mga update at simulan ang paghahanda.", "hil": "Sundan ang mga balita kag sugdan ang paghanda." }
+    },
+    {
+      "level": 2,
+      "winds": "62 to 88 km/h",
+      "lead": "within 24 hours",
+      "threat": { "en": "Minor to moderate threat to life and property.", "fil": "Maliit hanggang katamtamang banta sa buhay at ari-arian.", "hil": "Gamay hasta tunga-tunga nga katalagman sa kabuhi kag pagkabutang." },
+      "do": { "en": "Secure your home and get your go-bag ready.", "fil": "Ligtasin ang bahay at ihanda ang go-bag.", "hil": "Sigurohon ang balay kag andama ang go-bag." }
+    },
+    {
+      "level": 3,
+      "winds": "89 to 117 km/h",
+      "lead": "within 18 hours",
+      "threat": { "en": "Moderate to significant threat to life and property.", "fil": "Katamtaman hanggang malaking banta sa buhay at ari-arian.", "hil": "Tunga-tunga hasta dako nga katalagman sa kabuhi kag pagkabutang." },
+      "do": { "en": "Be ready to evacuate. Follow MDRRMO instructions.", "fil": "Maghanda sa paglikas. Sundin ang tagubilin ng MDRRMO.", "hil": "Maghanda sa pag-evacuate. Sundon ang panugon sang MDRRMO." }
+    },
+    {
+      "level": 4,
+      "winds": "118 to 184 km/h",
+      "lead": "within 12 hours",
+      "threat": { "en": "Significant to severe threat to life and property.", "fil": "Malaki hanggang matinding banta sa buhay at ari-arian.", "hil": "Dako hasta grabe nga katalagman sa kabuhi kag pagkabutang." },
+      "do": { "en": "Evacuate if told to. Stay indoors if you are not in a risky area.", "fil": "Lumikas kung pinalilikas. Manatili sa loob kung hindi nasa mapanganib na lugar.", "hil": "Mag-evacuate kon ginapa-evacuate. Magpabilin sa sulod kon wala sa delikado nga lugar." }
+    },
+    {
+      "level": 5,
+      "winds": "185 km/h or more",
+      "lead": "within 12 hours",
+      "threat": { "en": "Extreme threat to life and property.", "fil": "Napakatinding banta sa buhay at ari-arian.", "hil": "Grabe gid nga katalagman sa kabuhi kag pagkabutang." },
+      "do": { "en": "Evacuate immediately when told. Do not go outside.", "fil": "Lumikas agad kapag sinabihan. Huwag lumabas.", "hil": "Mag-evacuate dayon kon ginsiling. Indi paggua." }
+    }
+  ],
+
+  "rainfall": [
+    {
+      "color": "yellow",
+      "amount": "7.5 to 15 mm in one hour",
+      "meaning": { "en": "Flooding is possible in flood-prone areas.", "fil": "Posibleng bumaha sa mga lugar na madalas bahain.", "hil": "Mahimo bumaha sa mga lugar nga ginabahaan." },
+      "do": { "en": "Stay alert and watch the rain.", "fil": "Maging alerto at bantayan ang ulan.", "hil": "Mag-alerto kag bantayi ang ulan." }
+    },
+    {
+      "color": "orange",
+      "amount": "15 to 30 mm in one hour",
+      "meaning": { "en": "Flooding is threatening.", "fil": "May banta ng pagbaha.", "hil": "May katalagman sang pagbaha." },
+      "do": { "en": "Be ready to evacuate if told to.", "fil": "Maghanda sa paglikas kung ipag-utos.", "hil": "Maghanda sa pag-evacuate kon ginasugo." }
+    },
+    {
+      "color": "red",
+      "amount": "More than 30 mm in one hour",
+      "meaning": { "en": "Serious flooding is expected.", "fil": "Inaasahan ang malubhang pagbaha.", "hil": "Ginalaum ang grabe nga pagbaha." },
+      "do": { "en": "Evacuate to higher ground or a center now.", "fil": "Lumikas na sa mataas na lugar o evacuation center.", "hil": "Mag-evacuate na sa mataas nga lugar ukon evacuation center." }
+    }
+  ]
+}

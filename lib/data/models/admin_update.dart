@@ -20,7 +20,8 @@ class AdminUpdate {
       adminId: map['admin_id'] as int,
       targetId: map['target_id'] as int,
       updateAction: map['update_action'] as String,
-      timestamp: DateTime.parse(map['timestamp'] as String),
+      // Stored as UTC; show it in the device's local time.
+      timestamp: DateTime.parse(map['timestamp'] as String).toLocal(),
     );
   }
 
@@ -30,7 +31,7 @@ class AdminUpdate {
       'admin_id': adminId,
       'target_id': targetId,
       'update_action': updateAction,
-      'timestamp': timestamp.toIso8601String(),
+      'timestamp': timestamp.toUtc().toIso8601String(),
     };
   }
 }

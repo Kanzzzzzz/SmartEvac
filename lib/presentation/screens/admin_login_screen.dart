@@ -1,14 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../state/database_provider.dart';
+import '../theme/status_colors.dart';
+import '../theme/tokens.dart';
 import 'admin_dashboard_screen.dart';
 
-// ════════════════════════════════════════════════════════════
-//  SMARTEVAC — admin_login_screen.dart
-//  Admin authentication screen with bcrypt password verification
-// ════════════════════════════════════════════════════════════
-
+/// Sign-in for MDRRMO staff. Passwords are checked against a bcrypt hash by the
+/// database layer; this screen never keeps or shows one.
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({super.key});
 
@@ -16,392 +17,216 @@ class AdminLoginScreen extends StatefulWidget {
   State<AdminLoginScreen> createState() => _AdminLoginScreenState();
 }
 
-class _AdminLoginScreenState extends State<AdminLoginScreen>
-    with SingleTickerProviderStateMixin {
-  final _usernameCtrl = TextEditingController();
-  final _passwordCtrl = TextEditingController();
+class _AdminLoginScreenState extends State<AdminLoginScreen> {
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
   final _formKey = GlobalKey<FormState>();
 
   bool _isLoading = false;
+  bool _showPassword = false;
   String? _error;
-  bool _obscurePassword = true;
-
-  late final AnimationController _entryCtrl;
-  late final Animation<double> _fadeAnim;
-  late final Animation<Offset> _slideAnim;
 
   @override
   void initState() {
     super.initState();
-    _entryCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    );
-    _fadeAnim = CurvedAnimation(
-      parent: _entryCtrl,
-      curve: Curves.easeOut,
-    );
-    _slideAnim = Tween<Offset>(
-      begin: const Offset(0, 0.2),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _entryCtrl,
-      curve: Curves.easeOutCubic,
-    ));
-
-    // Initialize database and check for existing session
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final provider = context.read<DatabaseProvider>();
-      await provider.initialize();
-      
-      // If already logged in, redirect to dashboard
-      if (provider.isLoggedIn && mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => const AdminDashboardScreen(),
-          ),
-        );
-      } else {
-        _entryCtrl.forward();
-      }
+    // main() already restored any saved session: skip straight to the
+    // dashboard if there is one.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (context.read<DatabaseProvider>().isLoggedIn) _openDashboard();
     });
   }
 
   @override
   void dispose() {
-    _usernameCtrl.dispose();
-    _passwordCtrl.dispose();
-    _entryCtrl.dispose();
+    _username.dispose();
+    _password.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
-  Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) return;
+  void _openDashboard() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const AdminDashboardScreen()),
+    );
+  }
+
+  Future<void> _signIn() async {
+    if (_isLoading || !_formKey.currentState!.validate()) return;
 
     setState(() {
       _isLoading = true;
       _error = null;
     });
+    HapticFeedback.selectionClick();
 
-    HapticFeedback.mediumImpact();
+    final db = context.read<DatabaseProvider>();
+    final ok = await db.login(_username.text.trim(), _password.text);
+    if (!mounted) return;
 
-    final provider = context.read<DatabaseProvider>();
-    final success = await provider.login(
-      _usernameCtrl.text.trim(),
-      _passwordCtrl.text,
-    );
-
-    setState(() => _isLoading = false);
-
-    if (success && mounted) {
+    if (ok) {
       HapticFeedback.lightImpact();
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => const AdminDashboardScreen(),
-        ),
-      );
-    } else {
-      setState(() => _error = provider.error ?? 'Login failed');
+      _openDashboard();
+      return;
     }
+    setState(() {
+      _isLoading = false;
+      // Only the wrong-password case is worth showing as it is; anything else
+      // is a technical error the person cannot act on.
+      _error = db.error == 'Invalid username or password'
+          ? 'That username or password is not right.'
+          : 'Could not sign in. Please try again.';
+    });
+    HapticFeedback.mediumImpact();
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final blocked = StatusColors.of(context).tone(StatusTone.blocked);
+
     return Scaffold(
-      backgroundColor: const Color(0xFF080D1A),
-      body: Stack(
-        children: [
-          // Background pattern
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _DotGridPainter(),
-            ),
-          ),
-
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: FadeTransition(
-                  opacity: _fadeAnim,
-                  child: SlideTransition(
-                    position: _slideAnim,
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 400),
-                      padding: const EdgeInsets.all(32),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF162240),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: const Color(0xFF1E2E4A),
-                          width: 1,
+      appBar: AppBar(title: const Text('Admin sign in')),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(Space.xl),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: AutofillGroup(
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Icon(Icons.admin_panel_settings_rounded,
+                          size: 56, color: scheme.primary),
+                      const SizedBox(height: Space.lg),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'MDRRMO staff',
+                          style: theme.textTheme.headlineSmall,
+                          textAlign: TextAlign.center,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.4),
-                            blurRadius: 24,
-                            offset: const Offset(0, 8),
+                      ),
+                      const SizedBox(height: Space.xs),
+                      Text(
+                        'Sign in to manage centers, roads and alarms.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: Space.xl),
+                      TextFormField(
+                        controller: _username,
+                        enabled: !_isLoading,
+                        autofocus: true,
+                        keyboardType: TextInputType.text,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.username],
+                        onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
+                        decoration: const InputDecoration(
+                          labelText: 'Username',
+                          prefixIcon: Icon(Icons.person_outline_rounded),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Enter your username'
+                            : null,
+                      ),
+                      const SizedBox(height: Space.lg),
+                      TextFormField(
+                        controller: _password,
+                        focusNode: _passwordFocus,
+                        enabled: !_isLoading,
+                        obscureText: !_showPassword,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.password],
+                        onFieldSubmitted: (_) => _signIn(),
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          suffixIcon: IconButton(
+                            tooltip: _showPassword
+                                ? 'Hide password'
+                                : 'Show password',
+                            icon: Icon(_showPassword
+                                ? Icons.visibility_off_rounded
+                                : Icons.visibility_rounded),
+                            onPressed: () =>
+                                setState(() => _showPassword = !_showPassword),
                           ),
-                        ],
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Shield icon
-                            Container(
-                              width: 80,
-                              height: 80,
-                              decoration: BoxDecoration(
-                                color: const Color(0x1500D4FF),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: const Color(0xFF00D4FF).withOpacity(0.3),
-                                  width: 1,
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.admin_panel_settings_rounded,
-                                color: Color(0xFF00D4FF),
-                                size: 40,
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-
-                            // Title
-                            const Text(
-                              'MDRRMO ADMIN',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0x44FFFFFF),
-                                letterSpacing: 2,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Secure Login',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xF2FFFFFF),
-                                letterSpacing: -0.5,
-                              ),
-                            ),
-                            const SizedBox(height: 32),
-
-                            // Username field
-                            _buildTextField(
-                              controller: _usernameCtrl,
-                              label: 'Username',
-                              icon: Icons.person_outline_rounded,
-                              validator: (v) {
-                                if (v?.isEmpty ?? true) {
-                                  return 'Username required';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Password field
-                            _buildTextField(
-                              controller: _passwordCtrl,
-                              label: 'Password',
-                              icon: Icons.lock_outline_rounded,
-                              obscureText: _obscurePassword,
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_off_rounded
-                                      : Icons.visibility_rounded,
-                                  color: const Color(0x99FFFFFF),
-                                  size: 20,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    _obscurePassword = !_obscurePassword;
-                                  });
-                                },
-                              ),
-                              validator: (v) {
-                                if (v?.isEmpty ?? true) {
-                                  return 'Password required';
-                                }
-                                if (v!.length < 6) {
-                                  return 'Min 6 characters';
-                                }
-                                return null;
-                              },
-                              onSubmitted: (_) => _login(),
-                            ),
-
-                            // Error message
-                            if (_error != null) ...[
-                              const SizedBox(height: 16),
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0x15FF4444),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: const Color(0xFFFF4444).withOpacity(0.3),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.error_outline_rounded,
-                                      color: Color(0xFFFF4444),
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        _error!,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFFFF4444),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-
-                            const SizedBox(height: 24),
-
-                            // Login button
-                            SizedBox(
-                              width: double.infinity,
-                              height: 50,
-                              child: ElevatedButton(
-                                onPressed: _isLoading ? null : _login,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF00D4FF),
-                                  foregroundColor: Colors.white,
-                                  disabledBackgroundColor:
-                                      const Color(0xFF00D4FF).withOpacity(0.3),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  elevation: 0,
-                                ),
-                                child: _isLoading
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          valueColor: AlwaysStoppedAnimation(
-                                            Colors.white,
-                                          ),
-                                        ),
-                                      )
-                                    : const Text(
-                                        'LOGIN',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 1.5,
-                                        ),
-                                      ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 16),
-
-                            // Default credentials hint
-                            const Text(
-                              'Default: admin / admin123',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Color(0x44FFFFFF),
-                              ),
-                            ),
-                          ],
                         ),
+                        validator: (v) => (v == null || v.isEmpty)
+                            ? 'Enter your password'
+                            : null,
                       ),
-                    ),
+                      if (_error != null) ...[
+                        const SizedBox(height: Space.lg),
+                        Semantics(
+                          liveRegion: true,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: blocked.background,
+                              borderRadius: Radii.mdAll,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(Space.md),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(Icons.error_outline_rounded,
+                                      color: blocked.foreground),
+                                  const SizedBox(width: Space.md),
+                                  Expanded(
+                                    child: Text(
+                                      _error!,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(color: blocked.foreground),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: Space.xl),
+                      FilledButton(
+                        onPressed: _isLoading ? null : _signIn,
+                        child: _isLoading
+                            ? SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 3,
+                                  color: scheme.onPrimary,
+                                ),
+                              )
+                            : const Text('Sign in'),
+                      ),
+                      // The starter account is a development convenience; a
+                      // release build never shows it.
+                      if (kDebugMode) ...[
+                        const SizedBox(height: Space.lg),
+                        Text(
+                          'Debug build: the starter account is admin / admin123.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    bool obscureText = false,
-    Widget? suffixIcon,
-    String? Function(String?)? validator,
-    void Function(String)? onSubmitted,
-  }) {
-    return TextFormField(
-      controller: controller,
-      obscureText: obscureText,
-      validator: validator,
-      onFieldSubmitted: onSubmitted,
-      style: const TextStyle(
-        color: Color(0xF2FFFFFF),
-        fontSize: 14,
-      ),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(
-          color: Color(0x99FFFFFF),
-          fontSize: 12,
-        ),
-        prefixIcon: Icon(icon, color: const Color(0x99FFFFFF), size: 20),
-        suffixIcon: suffixIcon,
-        filled: true,
-        fillColor: const Color(0xFF0D1525),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF1E2E4A)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF1E2E4A)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF00D4FF)),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFFF4444)),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
         ),
       ),
     );
   }
-}
-
-// ═══════════════════════════════════════════════════════════
-//  DOT GRID BACKGROUND PAINTER
-// ═══════════════════════════════════════════════════════════
-class _DotGridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withOpacity(0.016);
-    for (double x = 0; x < size.width; x += 28) {
-      for (double y = 0; y < size.height; y += 28) {
-        canvas.drawCircle(Offset(x, y), 1, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DotGridPainter old) => false;
 }

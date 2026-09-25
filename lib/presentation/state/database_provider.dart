@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
+import 'package:latlong2/latlong.dart';
 import '../../data/models/evacuation_center.dart';
 import '../../data/models/admin_update.dart';
 import '../../data/repositories/evacuation_center_repository.dart';
@@ -11,16 +12,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Provider for database operations and state management
 class DatabaseProvider extends ChangeNotifier {
-  final EvacuationCenterRepository _evacRepo = EvacuationCenterRepository();
-  final AdminRepository _adminRepo = AdminRepository();
-  final AuditRepository _auditRepo = AuditRepository();
+  /// The repositories default to the real SQLite-backed ones. Tests pass
+  /// in-memory ones, since sqflite is not available on the test host.
+  DatabaseProvider({
+    EvacuationCenterRepository? evacRepo,
+    AdminRepository? adminRepo,
+    AuditRepository? auditRepo,
+  })  : _evacRepo = evacRepo ?? EvacuationCenterRepository(),
+        _adminRepo = adminRepo ?? AdminRepository(),
+        _auditRepo = auditRepo ?? AuditRepository();
+
+  final EvacuationCenterRepository _evacRepo;
+  final AdminRepository _adminRepo;
+  final AuditRepository _auditRepo;
 
   // SharedPreferences keys
   static const String _keyAdminId = 'admin_id';
   static const String _keyIsLoggedIn = 'is_logged_in';
+  // Set once the landmark centers have been seeded, so centers an admin later
+  // deletes are not recreated on the next launch.
+  static const String _keyCentersSeeded = 'landmark_centers_seeded';
 
   // State
   List<EvacuationCenter> _evacuationCenters = [];
+  Map<int, LatLng> _centerPositions = {};
   List<AdminUpdate> _recentUpdates = [];
   bool _isLoading = false;
   String? _error;
@@ -102,11 +117,40 @@ class DatabaseProvider extends ChangeNotifier {
     }
   }
 
+  /// Where [center] is, or null if its shelter node is unknown. Lets screens
+  /// show distances without querying SQLite themselves.
+  LatLng? positionOf(EvacuationCenter center) => _centerPositions[center.nodeId];
+
+  /// Pretends an admin is signed in, without touching SQLite. For tests.
+  @visibleForTesting
+  void debugSignIn(int adminId) {
+    _currentAdminId = adminId;
+    notifyListeners();
+  }
+
+  /// Replaces centers and their positions without touching SQLite, for widget
+  /// tests (there is no sqflite on the test host).
+  @visibleForTesting
+  void debugSetCenters(
+    List<EvacuationCenter> centers, {
+    Map<int, LatLng> positions = const {},
+  }) {
+    _evacuationCenters = centers;
+    _centerPositions = positions;
+    notifyListeners();
+  }
+
   /// Load all evacuation centers
   Future<void> loadEvacuationCenters() async {
     _setLoading(true);
     try {
       _evacuationCenters = await _evacRepo.getAll();
+      try {
+        _centerPositions = await _evacRepo.getNodePositions();
+      } catch (e) {
+        // Positions only add distances to the UI; centers still work without.
+        debugPrint('Failed to load center positions: $e');
+      }
       _error = null;
       notifyListeners();
     } catch (e) {
@@ -117,9 +161,9 @@ class DatabaseProvider extends ChangeNotifier {
   }
 
   /// Load recent audit updates
-  Future<void> loadRecentUpdates() async {
+  Future<void> loadRecentUpdates({int limit = 100}) async {
     try {
-      _recentUpdates = await _auditRepo.getRecent(limit: 20);
+      _recentUpdates = await _auditRepo.getRecent(limit: limit);
       notifyListeners();
     } catch (e) {
       _error = 'Failed to load updates: $e';
@@ -191,13 +235,19 @@ class DatabaseProvider extends ChangeNotifier {
 
     _setLoading(true);
     try {
-      await _evacRepo.updateStatus(centerId, newStatus);
+      // A center already at capacity cannot be reopened: it stays Full.
+      final center = _evacuationCenters.where((c) => c.centerId == centerId).firstOrNull;
+      final status = (newStatus == CenterStatus.open && center != null && center.isAtCapacity)
+          ? CenterStatus.full
+          : newStatus;
+
+      await _evacRepo.updateStatus(centerId, status);
 
       // Log the action
       await _auditRepo.logAction(
         adminId: _currentAdminId!,
         targetId: centerId,
-        action: 'UPDATE_STATUS: $newStatus',
+        action: 'UPDATE_STATUS: $status',
       );
 
       await loadEvacuationCenters();
@@ -234,87 +284,59 @@ class DatabaseProvider extends ChangeNotifier {
     }
   }
 
-  /// Log road status change
-  Future<void> logRoadStatusChange(String roadId, String action) async {
-    if (_currentAdminId == null) return;
-
+  /// Seed evacuation centers from the landmarks geojson.
+  ///
+  /// Runs once per installation: afterwards the database is the source of
+  /// truth, so a center an admin deletes stays deleted. Pass [force] to run
+  /// the seeding again; centers are matched by name, so it never duplicates.
+  Future<void> syncEvacuationCentersFromLandmarks({bool force = false}) async {
+    SharedPreferences? prefs;
     try {
-      await _auditRepo.logAction(
-        adminId: _currentAdminId!,
-        targetId: 0, // Road ID as string not int, using 0 as placeholder
-        action: 'ROAD_$action: $roadId',
-      );
-      await loadRecentUpdates();
+      prefs = await SharedPreferences.getInstance();
     } catch (e) {
-      _error = 'Failed to log action: $e';
+      debugPrint('Could not read seeding flag: $e');
     }
-  }
+    if (!force && (prefs?.getBool(_keyCentersSeeded) ?? false)) return;
 
-  /// Log alarm trigger
-  Future<void> logAlarmTrigger(String alarmType, String level) async {
-    if (_currentAdminId == null) return;
-
-    try {
-      await _auditRepo.logAction(
-        adminId: _currentAdminId!,
-        targetId: 0,
-        action: 'ALARM_TRIGGER: $alarmType ($level)',
-      );
-      await loadRecentUpdates();
-    } catch (e) {
-      _error = 'Failed to log alarm: $e';
-    }
-  }
-
-  /// Sync evacuation centers from landmarks geojson
-  /// This reads the landmarks.geojson file and populates the database
-  Future<void> syncEvacuationCentersFromLandmarks() async {
     try {
       // Load landmarks geojson
       final String jsonString = await rootBundle.loadString('assets/data/landmarks.geojson');
       final data = json.decode(jsonString);
-      
+
       final db = await DatabaseHelper().database;
-      
+
       // Types that can be evacuation centers
       const evacTypes = ['gym', 'school', 'plaza', 'court', 'center', 'evacuation'];
-      
+
       for (var feature in data['features']) {
         final props = feature['properties'] ?? {};
         final type = (props['type'] ?? 'other').toString().toLowerCase();
         final name = props['name'] ?? 'Unknown';
-        
+
         // Only process potential evacuation centers
         if (!evacTypes.contains(type)) continue;
-        
+
         // Skip duplicate/secondary entries
         if (name == 'Janiuay Plaza') continue; // Skip second plaza, keep Janiuay Plaza Dome
-        
+
         // Get coordinates
         if (feature['geometry']['type'] == 'Point') {
           List coords = feature['geometry']['coordinates'];
           final lat = coords[1].toDouble();
           final lng = coords[0].toDouble();
-          
+
           // Check if center with this name already exists
           final existing = await db.query(
             DatabaseHelper.tableEvacuationCenters,
             where: 'center_name = ?',
             whereArgs: [name],
           );
-          
+
           if (existing.isNotEmpty) {
             debugPrint('Evacuation center "$name" already exists, skipping...');
             continue;
           }
-          
-          // Insert node first
-          final nodeId = await db.insert(DatabaseHelper.tableNodes, {
-            'latitude': lat,
-            'longitude': lng,
-            'is_shelter': 1,
-          });
-          
+
           // Determine capacity based on type
           int capacity = switch (type) {
             'gym' => 500,
@@ -322,23 +344,32 @@ class DatabaseProvider extends ChangeNotifier {
             'plaza' => 400,
             _ => 250,
           };
-          
-          // Insert evacuation center
-          await db.insert(DatabaseHelper.tableEvacuationCenters, {
-            'node_id': nodeId,
-            'center_name': name,
-            'max_capacity': capacity,
-            'current_occupancy': 0,
-            'current_status': 'Open',
+
+          // The node and its center are created together or not at all.
+          await db.transaction((txn) async {
+            final nodeId = await txn.insert(DatabaseHelper.tableNodes, {
+              'latitude': lat,
+              'longitude': lng,
+              'is_shelter': 1,
+            });
+            await txn.insert(DatabaseHelper.tableEvacuationCenters, {
+              'node_id': nodeId,
+              'center_name': name,
+              'max_capacity': capacity,
+              'current_occupancy': 0,
+              'current_status': CenterStatus.open,
+            });
           });
-          
+
           debugPrint('Created evacuation center: $name (capacity: $capacity)');
         }
       }
-      
+
+      await prefs?.setBool(_keyCentersSeeded, true);
+
       // Reload evacuation centers
       await loadEvacuationCenters();
-      
+
     } catch (e) {
       debugPrint('Failed to sync evacuation centers: $e');
       _error = 'Failed to sync evacuation centers: $e';
@@ -346,61 +377,66 @@ class DatabaseProvider extends ChangeNotifier {
   }
 
   /// Add people to evacuation center
-  Future<bool> addPeopleToCenter(int centerId, int count) async {
+  Future<bool> addPeopleToCenter(int centerId, int count) {
+    if (count <= 0) return Future.value(false);
+    return _changeOccupancy(centerId, count);
+  }
+
+  /// Remove people from evacuation center
+  Future<bool> removePeopleFromCenter(int centerId, int count) {
+    if (count <= 0) return Future.value(false);
+    return _changeOccupancy(centerId, -count);
+  }
+
+  /// Applies [delta] to a center's occupancy (clamped to 0..capacity), logs
+  /// the change that was actually applied, and keeps the status in step.
+  Future<bool> _changeOccupancy(int centerId, int delta) async {
     if (_currentAdminId == null) return false;
-    if (count <= 0) return false;
 
     _setLoading(true);
     try {
       final center = _evacuationCenters.firstWhere((c) => c.centerId == centerId);
-      final newOccupancy = (center.currentOccupancy + count).clamp(0, center.maxCapacity);
-      
+      final newOccupancy = (center.currentOccupancy + delta).clamp(0, center.maxCapacity);
+      final applied = newOccupancy - center.currentOccupancy;
+
       await _evacRepo.updateOccupancy(centerId, newOccupancy);
 
       // Log the action
       await _auditRepo.logAction(
         adminId: _currentAdminId!,
         targetId: centerId,
-        action: 'ADD_PEOPLE: +$count (total: $newOccupancy)',
+        action: applied >= 0
+            ? 'ADD_PEOPLE: +$applied (total: $newOccupancy)'
+            : 'REMOVE_PEOPLE: -${applied.abs()} (total: $newOccupancy)',
       );
+
+      await _syncStatusWithOccupancy(center, newOccupancy);
 
       await loadEvacuationCenters();
       await loadRecentUpdates();
       return true;
     } catch (e) {
-      _error = 'Failed to add people: $e';
+      _error = 'Failed to update occupancy: $e';
       _setLoading(false);
       return false;
     }
   }
 
-  /// Remove people from evacuation center
-  Future<bool> removePeopleFromCenter(int centerId, int count) async {
-    if (_currentAdminId == null) return false;
-    if (count <= 0) return false;
+  /// Capacity-aware status: a center that reaches its maximum capacity becomes
+  /// Full (so routing bypasses it) and reopens once there is room again.
+  /// Closed is an explicit admin decision and is never overridden here.
+  Future<void> _syncStatusWithOccupancy(EvacuationCenter center, int newOccupancy) async {
+    if (center.currentStatus == CenterStatus.closed) return;
 
-    _setLoading(true);
-    try {
-      final center = _evacuationCenters.firstWhere((c) => c.centerId == centerId);
-      final newOccupancy = (center.currentOccupancy - count).clamp(0, center.maxCapacity);
-      
-      await _evacRepo.updateOccupancy(centerId, newOccupancy);
+    final target = newOccupancy >= center.maxCapacity ? CenterStatus.full : CenterStatus.open;
+    if (target == center.currentStatus) return;
 
-      // Log the action
-      await _auditRepo.logAction(
-        adminId: _currentAdminId!,
-        targetId: centerId,
-        action: 'REMOVE_PEOPLE: -$count (total: $newOccupancy)',
-      );
-
-      await loadEvacuationCenters();
-      await loadRecentUpdates();
-      return true;
-    } catch (e) {
-      _error = 'Failed to remove people: $e';
-      _setLoading(false);
-      return false;
-    }
+    await _evacRepo.updateStatus(center.centerId!, target);
+    await _auditRepo.logAction(
+      adminId: _currentAdminId!,
+      targetId: center.centerId!,
+      action: 'AUTO_STATUS: $target (${center.centerName}: $newOccupancy/${center.maxCapacity})',
+    );
   }
 
   /// Get total current occupancy across all centers
@@ -414,9 +450,9 @@ class DatabaseProvider extends ChangeNotifier {
   }
   Map<String, int> getCenterStats() {
     final total = _evacuationCenters.length;
-    final open = _evacuationCenters.where((c) => c.currentStatus == 'Open').length;
-    final full = _evacuationCenters.where((c) => c.currentStatus == 'Full').length;
-    final closed = _evacuationCenters.where((c) => c.currentStatus == 'Closed').length;
+    final open = _evacuationCenters.where((c) => c.currentStatus == CenterStatus.open).length;
+    final full = _evacuationCenters.where((c) => c.currentStatus == CenterStatus.full).length;
+    final closed = _evacuationCenters.where((c) => c.currentStatus == CenterStatus.closed).length;
 
     return {
       'total': total,

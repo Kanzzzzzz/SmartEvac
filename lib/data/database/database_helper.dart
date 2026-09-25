@@ -9,7 +9,7 @@ class DatabaseHelper {
   static Database? _database;
 
   // Database version for migrations
-  static const int _databaseVersion = 2;
+  static const int _databaseVersion = 3;
   static const String _databaseName = 'smartevac.db';
 
   // Table names
@@ -18,6 +18,8 @@ class DatabaseHelper {
   static const String tableEvacuationCenters = 'Evacuation_Centers';
   static const String tableAdminAccounts = 'Admin_Accounts';
   static const String tableAdminUpdates = 'Admin_Updates';
+  static const String tableRoadStatus = 'Road_Status';
+  static const String tableSyncState = 'Sync_State';
 
   factory DatabaseHelper() => _instance;
 
@@ -36,9 +38,16 @@ class DatabaseHelper {
     return await openDatabase(
       path,
       version: _databaseVersion,
+      onConfigure: _onConfigure,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
+  }
+
+  /// SQLite ignores FOREIGN KEY clauses unless this is switched on per
+  /// connection, so the schema's references would otherwise never be enforced.
+  Future<void> _onConfigure(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
   }
 
   /// Create all tables with the provided schema
@@ -101,6 +110,28 @@ class DatabaseHelper {
       )
     ''');
 
+    // Road Status table - persisted road block/flood/damage state, keyed by
+    // the OSM way id (RoadEntry.id / RoadStatusProvider's road id).
+    await db.execute('''
+      CREATE TABLE $tableRoadStatus (
+        road_id TEXT PRIMARY KEY,
+        road_name TEXT,
+        status TEXT NOT NULL,
+        updated_by INTEGER REFERENCES $tableAdminAccounts(admin_id),
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    // Sync State table - single-row bookkeeping for remote sync (Phase 4).
+    await db.execute('''
+      CREATE TABLE $tableSyncState (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        last_synced_version INTEGER NOT NULL DEFAULT 0,
+        last_synced_at TEXT
+      )
+    ''');
+    await db.insert(tableSyncState, {'id': 1, 'last_synced_version': 0});
+
     // Create default admin account (password: admin123)
     // Hashed with bcrypt - will be inserted by AdminRepository
   }
@@ -110,6 +141,29 @@ class DatabaseHelper {
     // Migration to version 2: Add current_occupancy column
     if (oldVersion < 2) {
       await db.execute('ALTER TABLE $tableEvacuationCenters ADD COLUMN current_occupancy INTEGER DEFAULT 0');
+    }
+
+    // Migration to version 3: Road_Status + Sync_State tables, for the
+    // locally-cached read of road status a remote sync will populate.
+    if (oldVersion < 3) {
+      await db.execute('''
+        CREATE TABLE $tableRoadStatus (
+          road_id TEXT PRIMARY KEY,
+          road_name TEXT,
+          status TEXT NOT NULL,
+          updated_by INTEGER REFERENCES $tableAdminAccounts(admin_id),
+          updated_at TEXT NOT NULL
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE $tableSyncState (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          last_synced_version INTEGER NOT NULL DEFAULT 0,
+          last_synced_at TEXT
+        )
+      ''');
+      await db.insert(tableSyncState, {'id': 1, 'last_synced_version': 0});
     }
   }
 

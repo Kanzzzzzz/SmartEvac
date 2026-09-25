@@ -1,0 +1,17 @@
+{
+  "national": [
+    {
+      "id": "911",
+      "name": { "en": "National Emergency Hotline", "fil": "Pambansang Hotline sa Emerhensiya", "hil": "Nasyonal nga Hotline sa Emerhensiya" },
+      "detail": { "en": "Police, fire and medical emergencies", "fil": "Pulis, sunog at medikal na emerhensiya", "hil": "Pulis, sunog kag medikal nga emerhensiya" },
+      "number": "911"
+    },
+    {
+      "id": "redcross",
+      "name": { "en": "Philippine Red Cross", "fil": "Philippine Red Cross", "hil": "Philippine Red Cross" },
+      "detail": { "en": "Rescue and ambulance", "fil": "Rescue at ambulansya", "hil": "Rescue kag ambulansya" },
+      "number": "143"
+    }
+  ],
+  "local": []
+}

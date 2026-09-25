@@ -1,5 +1,5 @@
 name: evacuation_app
-description: "A new Flutter project."
+description: "SmartEvac: an offline-capable evacuation route mapping system for the Janiuay MDRRMO."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -37,7 +37,6 @@ dependencies:
   shared_preferences: ^2.5.3
   provider: ^6.1.5+1
 
-  path_drawing: ^1.0.1
   collection: ^1.18.0
   geolocator: ^13.0.4
   sqflite: ^2.4.2
@@ -46,6 +45,7 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:
@@ -57,6 +57,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.4.0+3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -69,8 +70,22 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/data/janiuay_road_network.geojson
+    - assets/data/updated_janiuay_road_network.geojson
     - assets/data/landmarks.geojson
+    - assets/data/smartevaclogo.png
+    - assets/content/
+    - assets/images/centers/
+
+  # Atkinson Hyperlegible (SIL OFL, see assets/fonts/OFL.txt) is bundled so the
+  # app renders the same typeface offline.
+  fonts:
+    - family: AtkinsonHyperlegible
+      fonts:
+        - asset: assets/fonts/AtkinsonHyperlegible-Regular.ttf
+        - asset: assets/fonts/AtkinsonHyperlegible-Italic.ttf
+          style: italic
+        - asset: assets/fonts/AtkinsonHyperlegible-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

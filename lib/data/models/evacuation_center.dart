@@ -1,3 +1,11 @@
+/// Allowed values of [EvacuationCenter.currentStatus], as stored in the
+/// `current_status` column.
+abstract final class CenterStatus {
+  static const String open = 'Open';
+  static const String full = 'Full';
+  static const String closed = 'Closed';
+}
+
 /// Evacuation Center model matching database schema
 class EvacuationCenter {
   final int? centerId;
@@ -13,7 +21,7 @@ class EvacuationCenter {
     required this.centerName,
     required this.maxCapacity,
     this.currentOccupancy = 0,
-    this.currentStatus = 'Open',
+    this.currentStatus = CenterStatus.open,
   });
 
   factory EvacuationCenter.fromMap(Map<String, dynamic> map) {
@@ -23,9 +31,17 @@ class EvacuationCenter {
       centerName: map['center_name'] as String,
       maxCapacity: map['max_capacity'] as int,
       currentOccupancy: map['current_occupancy'] as int? ?? 0,
-      currentStatus: map['current_status'] as String? ?? 'Open',
+      currentStatus: map['current_status'] as String? ?? CenterStatus.open,
     );
   }
+
+  /// True once occupancy has reached the maximum capacity.
+  bool get isAtCapacity => currentOccupancy >= maxCapacity;
+
+  /// Whether residents should be routed here: the center is open and still
+  /// has room. A center whose status was never flipped to Full but whose
+  /// occupancy is at capacity is not available either.
+  bool get isAvailable => currentStatus == CenterStatus.open && !isAtCapacity;
 
   Map<String, dynamic> toMap() {
     return {

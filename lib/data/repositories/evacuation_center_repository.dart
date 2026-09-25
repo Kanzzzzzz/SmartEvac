@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import '../database/database_helper.dart';
 import '../models/evacuation_center.dart';
 
@@ -69,14 +71,31 @@ class EvacuationCenterRepository {
     );
   }
 
-  /// Delete evacuation center
+  /// Delete evacuation center together with the shelter node it owned, so no
+  /// orphaned `Nodes` row is left behind.
   Future<int> delete(int centerId) async {
     final db = await _dbHelper.database;
-    return await db.delete(
-      DatabaseHelper.tableEvacuationCenters,
-      where: 'center_id = ?',
-      whereArgs: [centerId],
-    );
+    return await db.transaction((txn) async {
+      final rows = await txn.query(
+        DatabaseHelper.tableEvacuationCenters,
+        columns: ['node_id'],
+        where: 'center_id = ?',
+        whereArgs: [centerId],
+      );
+      final deleted = await txn.delete(
+        DatabaseHelper.tableEvacuationCenters,
+        where: 'center_id = ?',
+        whereArgs: [centerId],
+      );
+      if (rows.isNotEmpty) {
+        await txn.delete(
+          DatabaseHelper.tableNodes,
+          where: 'node_id = ?',
+          whereArgs: [rows.first['node_id']],
+        );
+      }
+      return deleted;
+    });
   }
 
   /// Get centers by status
@@ -88,6 +107,24 @@ class EvacuationCenterRepository {
       whereArgs: [status],
     );
     return List.generate(maps.length, (i) => EvacuationCenter.fromMap(maps[i]));
+  }
+
+  /// Coordinates of every center's shelter node, keyed by `node_id`.
+  Future<Map<int, LatLng>> getNodePositions() async {
+    final db = await _dbHelper.database;
+    final rows = await db.rawQuery(
+      'SELECT n.node_id, n.latitude, n.longitude '
+      'FROM ${DatabaseHelper.tableNodes} n '
+      'INNER JOIN ${DatabaseHelper.tableEvacuationCenters} c '
+      'ON c.node_id = n.node_id',
+    );
+    return {
+      for (final row in rows)
+        row['node_id'] as int: LatLng(
+          (row['latitude'] as num).toDouble(),
+          (row['longitude'] as num).toDouble(),
+        ),
+    };
   }
 
   /// Count total centers

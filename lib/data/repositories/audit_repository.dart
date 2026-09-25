@@ -78,7 +78,7 @@ class AuditRepository {
     final List<Map<String, dynamic>> maps = await db.query(
       DatabaseHelper.tableAdminUpdates,
       where: 'timestamp BETWEEN ? AND ?',
-      whereArgs: [start.toIso8601String(), end.toIso8601String()],
+      whereArgs: [start.toUtc().toIso8601String(), end.toUtc().toIso8601String()],
       orderBy: 'timestamp DESC',
     );
     return List.generate(maps.length, (i) => AdminUpdate.fromMap(maps[i]));
@@ -90,7 +90,7 @@ class AuditRepository {
     return await db.delete(
       DatabaseHelper.tableAdminUpdates,
       where: 'timestamp < ?',
-      whereArgs: [date.toIso8601String()],
+      whereArgs: [date.toUtc().toIso8601String()],
     );
   }
 }
