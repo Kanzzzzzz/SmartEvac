@@ -8,6 +8,7 @@ import '../../config/area_config.dart';
 import '../state/content_provider.dart';
 import '../state/geojson_provider.dart';
 import '../state/road_status_provider.dart';
+import '../state/sync_provider.dart';
 import '../theme/tokens.dart';
 import 'onboarding_screen.dart';
 import 'shell/app_shell.dart';
@@ -69,11 +70,16 @@ class _SplashScreenState extends State<SplashScreen> {
 
     // The road graph is loaded now, so persisted road blocks can be reapplied
     // to it before anything reads RoadStatusProvider.
-    await context
-        .read<RoadStatusProvider>()
-        .loadPersistedStatuses(geo.geoService.namedWays);
+    await context.read<RoadStatusProvider>().loadPersistedStatuses(
+          geo.geoService.namedWays,
+          edgeIndex: geo.geoService.edgeIndex,
+        );
     if (!mounted || _navigated) return;
     _navigated = true;
+
+    // Fetch fresh data from the server without making the resident wait: the
+    // app opens on the last good copy and updates itself when this finishes.
+    unawaited(context.read<SyncProvider>().sync());
 
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;

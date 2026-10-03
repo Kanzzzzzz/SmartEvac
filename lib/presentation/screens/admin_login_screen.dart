@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -6,10 +5,12 @@ import 'package:provider/provider.dart';
 import '../state/database_provider.dart';
 import '../theme/status_colors.dart';
 import '../theme/tokens.dart';
+import '../widgets/sync_off_notice.dart';
 import 'admin_dashboard_screen.dart';
 
-/// Sign-in for MDRRMO staff. Passwords are checked against a bcrypt hash by the
-/// database layer; this screen never keeps or shows one.
+/// Sign-in for MDRRMO staff, with the email and password of their Supabase
+/// account. The account must also have an admin profile. This screen never
+/// keeps or shows a password.
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({super.key});
 
@@ -18,7 +19,7 @@ class AdminLoginScreen extends StatefulWidget {
 }
 
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
-  final _username = TextEditingController();
+  final _email = TextEditingController();
   final _password = TextEditingController();
   final _passwordFocus = FocusNode();
   final _formKey = GlobalKey<FormState>();
@@ -30,8 +31,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   void initState() {
     super.initState();
-    // main() already restored any saved session: skip straight to the
-    // dashboard if there is one.
+    // main() already restored any saved session (the SDK keeps it, offline too):
+    // skip straight to the dashboard if there is one.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (context.read<DatabaseProvider>().isLoggedIn) _openDashboard();
@@ -40,7 +41,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   void dispose() {
-    _username.dispose();
+    _email.dispose();
     _password.dispose();
     _passwordFocus.dispose();
     super.dispose();
@@ -62,21 +63,17 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     HapticFeedback.selectionClick();
 
     final db = context.read<DatabaseProvider>();
-    final ok = await db.login(_username.text.trim(), _password.text);
+    final result = await db.login(_email.text.trim(), _password.text);
     if (!mounted) return;
 
-    if (ok) {
+    if (result.ok) {
       HapticFeedback.lightImpact();
       _openDashboard();
       return;
     }
     setState(() {
       _isLoading = false;
-      // Only the wrong-password case is worth showing as it is; anything else
-      // is a technical error the person cannot act on.
-      _error = db.error == 'Invalid username or password'
-          ? 'That username or password is not right.'
-          : 'Could not sign in. Please try again.';
+      _error = result.message;
     });
     HapticFeedback.mediumImpact();
   }
@@ -120,21 +117,25 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                             color: scheme.onSurfaceVariant),
                         textAlign: TextAlign.center,
                       ),
+                      if (!context.read<DatabaseProvider>().canSignIn) ...[
+                        const SizedBox(height: Space.lg),
+                        const SyncOffNotice(),
+                      ],
                       const SizedBox(height: Space.xl),
                       TextFormField(
-                        controller: _username,
+                        controller: _email,
                         enabled: !_isLoading,
                         autofocus: true,
-                        keyboardType: TextInputType.text,
+                        keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.username],
+                        autofillHints: const [AutofillHints.email],
                         onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
                         decoration: const InputDecoration(
-                          labelText: 'Username',
-                          prefixIcon: Icon(Icons.person_outline_rounded),
+                          labelText: 'Email',
+                          prefixIcon: Icon(Icons.mail_outline_rounded),
                         ),
                         validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Enter your username'
+                            ? 'Enter your email'
                             : null,
                       ),
                       const SizedBox(height: Space.lg),
@@ -208,17 +209,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                               )
                             : const Text('Sign in'),
                       ),
-                      // The starter account is a development convenience; a
-                      // release build never shows it.
-                      if (kDebugMode) ...[
-                        const SizedBox(height: Space.lg),
-                        Text(
-                          'Debug build: the starter account is admin / admin123.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
                     ],
                   ),
                 ),

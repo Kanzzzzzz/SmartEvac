@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../../state/database_provider.dart';
 import '../../widgets/toast.dart';
 
-/// Awaits a save and, if it did not go through, says so. The old dashboard
-/// logged "done" even when the change failed; this never does.
-Future<bool> adminSave(BuildContext context, Future<bool> save) async {
-  final ok = await save;
-  if (!ok && context.mounted) {
+/// Awaits a save and, if it did not go through, says why in the message the
+/// provider gave: offline, refused by the server, signed out. A failed save
+/// has changed nothing, here or on the server.
+Future<AdminResult> adminSave(
+    BuildContext context, Future<AdminResult> save) async {
+  final result = await save;
+  if (!result.ok && context.mounted) {
     showAppSnack(
       context,
-      'That was not saved. Your admin session may have ended: sign out and '
-      'sign in again.',
+      result.message ?? AdminMessages.writeFailed,
       isError: true,
     );
   }
-  return ok;
+  return result;
 }
 
 /// A big number with a label, for the overview.

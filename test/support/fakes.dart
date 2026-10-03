@@ -3,21 +3,29 @@
 import 'dart:async';
 
 import 'package:evacuation_app/data/models/evacuation_center.dart';
+import 'package:evacuation_app/data/models/road_edge.dart';
+import 'package:evacuation_app/data/models/road_node.dart';
 import 'package:evacuation_app/domain/services/launcher_service.dart';
 import 'package:evacuation_app/domain/services/location_service.dart';
 import 'package:evacuation_app/presentation/state/content_provider.dart';
 import 'package:evacuation_app/presentation/state/database_provider.dart';
 import 'package:evacuation_app/presentation/state/geojson_provider.dart';
+import 'package:evacuation_app/presentation/state/help_request_provider.dart';
 import 'package:evacuation_app/presentation/state/preparedness_provider.dart';
+import 'package:evacuation_app/presentation/state/push_provider.dart';
 import 'package:evacuation_app/presentation/state/road_status_provider.dart';
 import 'package:evacuation_app/presentation/state/settings_provider.dart';
 import 'package:evacuation_app/presentation/state/shell_controller.dart';
+import 'package:evacuation_app/presentation/state/sync_provider.dart';
 import 'package:evacuation_app/presentation/state/user_location_provider.dart';
 import 'package:evacuation_app/presentation/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+
+import 'help_fakes.dart';
+import 'push_fakes.dart';
 
 class FakeLocationSource implements LocationSource {
   FakeLocationSource({
@@ -50,6 +58,18 @@ class FakeLocationSource implements LocationSource {
   @override
   Future<LatLng?> currentPosition() async => position;
 
+  /// What [currentFix] returns when [position] is set; tests can set an
+  /// accuracy and an age.
+  double? accuracyM = 12;
+  Duration fixAge = const Duration(seconds: 3);
+
+  @override
+  Future<GpsFix?> currentFix({Duration maxAge = const Duration(minutes: 1)}) async {
+    final p = position;
+    if (p == null) return null;
+    return GpsFix(p, accuracyM: accuracyM, time: DateTime.now().subtract(fixAge));
+  }
+
   @override
   Future<void> openSettings() async {}
 
@@ -63,14 +83,20 @@ EvacuationCenter center(
   int occupancy = 10,
   int capacity = 100,
   String status = CenterStatus.open,
+  bool isShelter = true,
+  // The server's id differs from the local one on purpose: a write that sent
+  // the local id would hit the wrong center.
+  int? serverId,
 }) =>
     EvacuationCenter(
+      serverId: serverId ?? node + 100,
       centerId: node,
       nodeId: node,
       centerName: name,
       maxCapacity: capacity,
       currentOccupancy: occupancy,
       currentStatus: status,
+      isShelter: isShelter,
     );
 
 // Inside the Poblacion box (see AreaConfig), measured from the fake user at
@@ -119,6 +145,27 @@ Future<ContentProvider> loadContent(WidgetTester tester) async {
   return content;
 }
 
+/// A road segment between two made-up nodes, as the graph builds it: a
+/// forward edge and its reverse, pointing at each other.
+RoadEdge testEdge(String a, String b) {
+  RoadNode node(String id) =>
+      RoadNode(id: id, latitude: 10.95, longitude: 122.50);
+  final forward = RoadEdge(start: node(a), end: node(b), weight: 10);
+  final backward = RoadEdge(start: node(b), end: node(a), weight: 10);
+  forward.reverse = backward;
+  backward.reverse = forward;
+  return forward;
+}
+
+/// A [SyncProvider] with no server and no SQLite: it shows the "not yet
+/// synced" banner and no fire markers until a test calls `debugSet`.
+SyncProvider fakeSync({
+  required DatabaseProvider db,
+  required GeoJsonProvider geo,
+  RoadStatusProvider? roads,
+}) =>
+    SyncProvider(db: db, roads: roads ?? RoadStatusProvider(), geo: geo);
+
 /// The providers a screen test can inspect after the run.
 class TestBed {
   TestBed({
@@ -149,6 +196,13 @@ Future<TestBed> pumpScreen(
   FakeLauncher? launcher,
   SettingsProvider? settings,
   RoadStatusProvider? roads,
+  SyncProvider? sync,
+
+  /// Push; by default one that has not started, so Settings shows no row.
+  PushProvider? push,
+
+  /// The help requests; by default an empty outbox and no server connection.
+  HelpRequestProvider? help,
 
   /// True shows [screen] as the whole app (its own Scaffold and navigation);
   /// false wraps it in a Scaffold like a tab.
@@ -165,6 +219,12 @@ Future<TestBed> pumpScreen(
     settings: settings ?? SettingsProvider(),
   );
 
+  final roadStatus = roads ?? RoadStatusProvider();
+  final syncProvider = sync ?? fakeSync(db: db, geo: geo, roads: roadStatus);
+  // The help requests follow the sync: a build with no server connection can
+  // send none either.
+  final helpProv = help ??
+      helpProvider(backend: syncProvider.isOff ? null : FakeHelpBackend());
   await tester.pumpWidget(
     MultiProvider(
       providers: [
@@ -172,11 +232,14 @@ Future<TestBed> pumpScreen(
         ChangeNotifierProvider.value(value: geo),
         ChangeNotifierProvider.value(value: location),
         ChangeNotifierProvider.value(value: shell),
-        ChangeNotifierProvider.value(value: roads ?? RoadStatusProvider()),
+        ChangeNotifierProvider.value(value: roadStatus),
+        ChangeNotifierProvider.value(value: syncProvider),
+        ChangeNotifierProvider.value(value: helpProv),
         ChangeNotifierProvider.value(value: bed.content),
         ChangeNotifierProvider.value(value: bed.prep),
         ChangeNotifierProvider.value(value: bed.settings),
         Provider<Launcher>.value(value: bed.launcher),
+        ChangeNotifierProvider.value(value: push ?? PushBed().push),
       ],
       child: MaterialApp(
         theme: AppTheme.light(),

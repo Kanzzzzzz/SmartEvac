@@ -8,13 +8,16 @@ import '../../domain/services/center_ranking.dart';
 import '../../domain/services/location_service.dart';
 import '../state/database_provider.dart';
 import '../state/geojson_provider.dart';
+import '../state/help_request_provider.dart';
 import '../state/shell_controller.dart';
+import '../state/sync_provider.dart';
 import '../state/user_location_provider.dart';
 import '../theme/status_colors.dart';
 import '../theme/tokens.dart';
 import '../widgets/area_notice.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/hotlines_card.dart';
+import '../widgets/sync_off_notice.dart';
 import '../widgets/location_banner.dart';
 import '../widgets/page_scroll.dart';
 import '../widgets/primary_action_card.dart';
@@ -23,6 +26,7 @@ import '../widgets/section_header.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_chip.dart';
 import '../widgets/tip_card.dart';
+import 'help/request_help_card.dart';
 import 'home/alert_banner.dart';
 import 'home/nearest_centers.dart';
 import 'home/quick_actions.dart';
@@ -91,6 +95,8 @@ class _HomeScreenState extends State<HomeScreen> {
     await Future.wait([
       context.read<DatabaseProvider>().loadEvacuationCenters(),
       context.read<UserLocationProvider>().refresh(),
+      // Never throws and never waits long: offline it is a no-op.
+      context.read<SyncProvider>().sync(),
     ]);
   }
 
@@ -180,7 +186,16 @@ class _HomeScreenState extends State<HomeScreen> {
       onlyAvailable: true,
     );
     final openCount = visible.where((c) => c.isAvailable).length;
-    final alert = AlertSource.current();
+    final sync = context.watch<SyncProvider>();
+    final alert = sync.alert;
+    final syncOff = sync.isOff;
+    // Help is offered only while an earthquake or typhoon alert is active (a
+    // request still open stays visible). In an earthquake it comes before
+    // finding a shelter: people can be trapped or hurt where they are.
+    final helpActive = alert.allowsHelpRequest;
+    final showHelp =
+        helpActive || context.watch<HelpRequestProvider>().hasActive;
+    final helpFirst = alert.hazardType == 'earthquake' && helpActive;
 
     return PageScroll(
       onRefresh: _refresh,
@@ -197,7 +212,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 status: alert,
                 onDetails: () => _showAlertDetail(alert),
               ),
+              if (syncOff) ...[
+                const SizedBox(height: Space.md),
+                const SyncOffNotice(),
+              ],
               const SizedBox(height: Space.lg),
+              if (showHelp && helpFirst) ...[
+                RequestHelpCard(alertActive: helpActive),
+                const SizedBox(height: Space.lg),
+              ],
               PrimaryActionCard(
                 icon: Icons.shield_rounded,
                 title: 'Find nearest evacuation center',
@@ -207,6 +230,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: _findShelter,
               ),
               const SizedBox(height: Space.lg),
+              if (showHelp && !helpFirst) ...[
+                RequestHelpCard(alertActive: helpActive),
+                const SizedBox(height: Space.lg),
+              ],
               const LocationBanner(),
               _StatusStrip(
                 roadsLoading: geo.isLoading,
@@ -255,7 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: Space.lg),
               const SectionHeader(title: 'Emergency numbers'),
               const SizedBox(height: Space.md),
-              const HotlinesCard(compact: true),
+              const HotlinesCard(),
               const SizedBox(height: Space.sm),
               _HotlineFootnote(),
               const SizedBox(height: Space.xl),

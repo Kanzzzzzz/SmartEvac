@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:evacuation_app/data/content/content_models.dart';
+import 'package:evacuation_app/domain/services/launcher_service.dart';
 import 'package:evacuation_app/presentation/state/content_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -117,7 +118,47 @@ void main() {
     for (final h in hotlines.all) {
       expect(RegExp(r'^\+?[0-9() -]{3,}$').hasMatch(h.number), isTrue,
           reason: h.id);
+      // What the phone is asked to dial: a 3-digit short code, or +63 and ten
+      // digits (a mobile number written with its leading 0).
+      final uri = telUri(h.number);
+      expect(uri.scheme, 'tel', reason: h.id);
+      expect(RegExp(r'^(\+63[0-9]{10}|[0-9]{3})$').hasMatch(uri.path), isTrue,
+          reason: '${h.id}: ${uri.path}');
     }
+  });
+
+  test('the Janiuay numbers are shown as written and dial in +63 form', () {
+    final byId = {for (final h in hotlines.local) h.id: h};
+    const expected = {
+      'mdrrmo': ('0930 920 0205', 'tel:+639309200205'),
+      'pnp-janiuay': ('0998 598 6211', 'tel:+639985986211'),
+      'bfp-janiuay': ('0970 550 9669', 'tel:+639705509669'),
+      'rhu-janiuay': ('0985 547 0512', 'tel:+639855470512'),
+    };
+    expect(byId.keys, expected.keys);
+    expected.forEach((id, pair) {
+      expect(byId[id]!.number, pair.$1, reason: 'shown as written');
+      expect(telUri(byId[id]!.number).toString(), pair.$2);
+    });
+  });
+
+  test('the MDRRMO is listed first and the national numbers are kept', () {
+    expect(hotlines.all.map((h) => h.id).toList(), [
+      'mdrrmo', 'pnp-janiuay', 'bfp-janiuay', 'rhu-janiuay', '911', 'redcross',
+    ]);
+  });
+
+  test('the Help button calls the MDRRMO', () {
+    expect(hotlines.helpHotline?.id, 'mdrrmo');
+    expect(telUri(hotlines.helpHotline!.number).toString(), 'tel:+639309200205');
+  });
+
+  test('a help hotline that is not listed is rejected', () {
+    expect(
+      () => HotlinesContent.fromJson(
+          {'help': 'nobody', 'national': [], 'local': []}),
+      throwsFormatException,
+    );
   });
 
   test('a language without text falls back to English', () {

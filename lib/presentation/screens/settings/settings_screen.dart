@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../config/area_config.dart';
+import '../../../domain/services/notification_permission.dart';
+import '../../state/push_provider.dart';
 import '../../state/settings_provider.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app_card.dart';
@@ -25,6 +27,7 @@ class SettingsScreen extends StatelessWidget {
           subtitle: 'Make SmartEvac comfortable to read and use.',
         ),
         const SizedBox(height: Space.xl),
+        const _AlertNotifications(),
         SettingsGroup(
           title: 'Appearance',
           description: 'Follows your phone unless you choose.',
@@ -148,6 +151,77 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The alert notification switch, and why it may not be working: the phone
+/// blocks notifications, or this build has no push at all.
+class _AlertNotifications extends StatelessWidget {
+  const _AlertNotifications();
+
+  @override
+  Widget build(BuildContext context) {
+    final push = context.watch<PushProvider>();
+    // Nothing until start-up has settled, so "off in this build" never flashes.
+    if (!push.isReady) return const SizedBox.shrink();
+
+    final Widget child;
+    if (!push.isAvailable) {
+      child = const Card(
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          minTileHeight: 64,
+          leading: Icon(Icons.notifications_off_rounded),
+          title: Text('Notifications are off in this build'),
+          subtitle: Text('This copy of SmartEvac was made without alert '
+              'notifications. Alerts still show on Home when you open the app.'),
+        ),
+      );
+    } else {
+      child = Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            SwitchListTile(
+              minTileHeight: 56,
+              title: const Text('Alert notifications'),
+              subtitle: const Text('Get alerts from MDRRMO about typhoons, '
+                  'earthquakes and fires.'),
+              value: push.enabled,
+              onChanged: push.setEnabled,
+            ),
+            if (push.access != NotificationAccess.granted) ...[
+              const Divider(height: 1),
+              const ListTile(
+                minTileHeight: 64,
+                leading: Icon(Icons.notifications_off_rounded),
+                title: Text('Notifications are off'),
+                subtitle: Text('Your phone is not letting SmartEvac show '
+                    'notifications.'),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      Space.md, 0, Space.md, Space.sm),
+                  child: TextButton(
+                    style:
+                        TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    onPressed: push.openSystemSettings,
+                    child: const Text('Open settings'),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.xl),
+      child: SettingsGroup(title: 'Alerts', child: child),
     );
   }
 }

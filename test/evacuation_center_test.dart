@@ -5,6 +5,7 @@ EvacuationCenter _center({
   int capacity = 100,
   int occupancy = 0,
   String status = CenterStatus.open,
+  bool isShelter = true,
 }) =>
     EvacuationCenter(
       centerId: 1,
@@ -13,6 +14,7 @@ EvacuationCenter _center({
       maxCapacity: capacity,
       currentOccupancy: occupancy,
       currentStatus: status,
+      isShelter: isShelter,
     );
 
 void main() {
@@ -34,6 +36,19 @@ void main() {
       expect(c.isAtCapacity, isTrue);
       expect(c.isAvailable, isFalse);
     });
+
+    test('a non-shelter is never available, however open and empty', () {
+      final c = _center(isShelter: false);
+      expect(c.currentStatus, CenterStatus.open);
+      expect(c.isAtCapacity, isFalse);
+      expect(c.isAvailable, isFalse);
+    });
+
+    test('shelters keeps only the designated shelters', () {
+      final all = [_center(), _center(isShelter: false), _center()];
+      expect(all.shelters, hasLength(2));
+      expect(all.shelters.every((c) => c.isShelter), isTrue);
+    });
   });
 
   group('EvacuationCenter mapping', () {
@@ -46,6 +61,23 @@ void main() {
       });
       expect(c.currentOccupancy, 0);
       expect(c.currentStatus, CenterStatus.open);
+      expect(c.isShelter, isTrue, reason: 'is_shelter defaults to 1');
+    });
+
+    test('is_shelter 0 and 1 map to false and true, and round-trip', () {
+      Map<String, dynamic> row(int flag) => {
+            'center_id': 3,
+            'node_id': 9,
+            'center_name': 'Plaza',
+            'max_capacity': 400,
+            'is_shelter': flag,
+          };
+      expect(EvacuationCenter.fromMap(row(0)).isShelter, isFalse);
+      expect(EvacuationCenter.fromMap(row(1)).isShelter, isTrue);
+      expect(_center(isShelter: false).toMap()['is_shelter'], 0);
+      expect(
+          EvacuationCenter.fromMap(_center(isShelter: false).toMap()).isShelter,
+          isFalse);
     });
 
     test('toMap and fromMap round-trip', () {

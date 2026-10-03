@@ -1,5 +1,11 @@
 import 'road_node.dart';
 
+/// The undirected key of a road segment between two nodes: the two node ids
+/// in sorted order, joined with `|`. Both directions of a segment give the same
+/// key, and so does a server `segment_id` whichever way round it was written.
+String roadPairKey(String a, String b) =>
+    a.compareTo(b) <= 0 ? '$a|$b' : '$b|$a';
+
 class RoadEdge {
   final RoadNode start;
   final RoadNode end;

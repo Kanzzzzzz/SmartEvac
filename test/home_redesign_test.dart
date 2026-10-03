@@ -4,6 +4,7 @@ import 'package:evacuation_app/presentation/screens/home/nearest_centers.dart';
 import 'package:evacuation_app/presentation/screens/home_screen.dart';
 import 'package:evacuation_app/presentation/screens/search/search_screen.dart';
 import 'package:evacuation_app/presentation/state/shell_controller.dart';
+import 'package:evacuation_app/presentation/state/sync_provider.dart';
 import 'package:evacuation_app/presentation/state/user_location_provider.dart';
 import 'package:evacuation_app/presentation/theme/app_theme.dart';
 import 'package:evacuation_app/presentation/theme/status_colors.dart';
@@ -19,16 +20,21 @@ Future<TestBed> pumpHome(
   double textScale = 1.0,
   ShellController? shell,
   Size size = const Size(360, 2600),
+  void Function(SyncProvider sync)? prepareSync,
 }) async {
   final geo = await loadGeo(tester);
+  final db = dbWith([
+    center(1, 'Middle Gym'),
+    center(2, 'Nearest Plaza'),
+    center(3, 'Far School'),
+  ]);
+  final sync = fakeSync(db: db, geo: geo);
+  prepareSync?.call(sync);
   return pumpScreen(
     tester,
     screen: const HomeScreen(),
-    db: dbWith([
-      center(1, 'Middle Gym'),
-      center(2, 'Nearest Plaza'),
-      center(3, 'Far School'),
-    ]),
+    db: db,
+    sync: sync,
     geo: geo,
     location: UserLocationProvider(source: FakeLocationSource()),
     shell: shell ?? ShellController(),
@@ -77,19 +83,57 @@ void main() {
   });
 
   group('alert banner', () {
-    testWidgets('shows the placeholder status and opens the detail sheet',
+    testWidgets('before any sync it says it does not know, not that all is well',
         (tester) async {
       await pumpHome(tester);
-      expect(find.text('NORMAL'), findsOneWidget);
+      expect(find.text('No alert information yet'), findsOneWidget);
+      expect(find.text('Not updated yet'), findsOneWidget);
+      expect(find.text('No active alert'), findsNothing);
       expect(find.text('View details'), findsOneWidget);
 
       await tester.tap(find.byType(AlertBanner));
       await tester.pumpAndSettle();
-      // The sheet is honest that this is not a live feed.
-      expect(find.textContaining('not yet connected to a live advisory feed'),
+      expect(find.textContaining('has not connected to SmartEvac yet'),
           findsOneWidget);
-      expect(find.textContaining('Placeholder, not a live feed'),
+    });
+
+    testWidgets('shows the synced alert with when it was updated, and its message',
+        (tester) async {
+      await pumpHome(tester, prepareSync: (sync) {
+        sync.debugSet(
+          alert: alertFromDisaster(
+            hazardType: 'typhoon',
+            level: 'warning',
+            message: 'Signal No. 2 is up. Prepare to leave.',
+            syncedAt: DateTime.now().subtract(const Duration(minutes: 5)),
+          ),
+        );
+      });
+
+      expect(find.text('WARNING'), findsOneWidget);
+      expect(find.text('Typhoon warning'), findsOneWidget);
+      expect(find.text('Updated 5 min ago'), findsOneWidget);
+
+      await tester.tap(find.byType(AlertBanner));
+      await tester.pumpAndSettle();
+      expect(find.text('Signal No. 2 is up. Prepare to leave.'),
           findsOneWidget);
+      expect(find.textContaining('Source: Janiuay MDRRMO'), findsOneWidget);
+    });
+
+    testWidgets('an old advisory says how old it is', (tester) async {
+      await pumpHome(tester, prepareSync: (sync) {
+        sync.debugSet(
+          alert: alertFromDisaster(
+            hazardType: 'none',
+            level: 'normal',
+            syncedAt: DateTime.now().subtract(const Duration(days: 3)),
+          ),
+        );
+      });
+      expect(find.text('No active alert'), findsOneWidget);
+      expect(find.textContaining('Updated '), findsOneWidget);
+      expect(find.text('Updated Just now'), findsNothing);
     });
 
     testWidgets('each level gets its own colour, icon and words',

@@ -14,6 +14,15 @@ class GeoJsonService {
 
   List<RoadNode> nodes = [];
   List<RoadEdge> edges = [];
+
+  Map<String, RoadEdge>? _edgeIndex;
+
+  /// One forward edge per physical segment, by [roadPairKey]. Built the first
+  /// time it is needed and kept until the graph is parsed again. (The bundled
+  /// network has no two segments between the same pair of nodes.)
+  Map<String, RoadEdge> get edgeIndex => _edgeIndex ??= {
+        for (final e in edges) roadPairKey(e.start.id, e.end.id): e,
+      };
   // This is the "Map Brain" - it must be filled to work
   Map<String, List<RoadEdge>> adjacencyList = {};
 
@@ -42,6 +51,7 @@ class GeoJsonService {
   void parseGeoJson(Map<String, dynamic> data) {
     nodes.clear();
     edges.clear();
+    _edgeIndex = null;
     adjacencyList.clear(); // Clear the brain before refilling
     namedWays = [];
 

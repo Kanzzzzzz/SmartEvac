@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:evacuation_app/data/models/evacuation_center.dart';
+import 'package:evacuation_app/data/models/incident_marker.dart';
+import 'package:evacuation_app/data/models/road_edge.dart';
+import 'package:evacuation_app/data/models/road_status_record.dart';
 import 'package:evacuation_app/data/sources/geojson_service.dart';
 import 'package:evacuation_app/domain/services/location_service.dart';
 import 'package:evacuation_app/domain/services/route_planner.dart';
@@ -13,8 +16,10 @@ import 'package:evacuation_app/presentation/state/geojson_provider.dart';
 import 'package:evacuation_app/presentation/state/road_status_provider.dart';
 import 'package:evacuation_app/presentation/state/settings_provider.dart';
 import 'package:evacuation_app/presentation/state/shell_controller.dart';
+import 'package:evacuation_app/presentation/state/sync_provider.dart';
 import 'package:evacuation_app/presentation/state/user_location_provider.dart';
 import 'package:evacuation_app/presentation/theme/app_theme.dart';
+import 'package:evacuation_app/presentation/theme/status_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +27,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/admin_fakes.dart';
 import 'support/fakes.dart';
 
 /// Serves a transparent pixel for every tile so tests make no network calls.
@@ -51,11 +57,18 @@ EvacuationCenter _center(
   String name, {
   int occupancy = 20,
   String status = CenterStatus.open,
+  bool isShelter = true,
 }) =>
-    center(id, name, occupancy: occupancy, status: status);
+    center(id, name,
+        occupancy: occupancy, status: status, isShelter: isShelter);
 
-List<EvacuationCenter> _centers({String domeStatus = CenterStatus.open}) => [
-      _center(1, 'Janiuay Plaza Dome', status: domeStatus),
+List<EvacuationCenter> _centers({
+  String domeStatus = CenterStatus.open,
+  bool domeIsShelter = true,
+}) =>
+    [
+      _center(1, 'Janiuay Plaza Dome',
+          status: domeStatus, isShelter: domeIsShelter),
       _center(2, 'Hernane Barranco Sports Complex'),
       _center(3, 'Janiuay National Comprehensive High School'),
     ];
@@ -68,6 +81,7 @@ class MapBed {
     required this.location,
     required this.shell,
     required this.roads,
+    required this.sync,
   });
 
   final GeoJsonProvider geo;
@@ -76,6 +90,7 @@ class MapBed {
   final UserLocationProvider location;
   final ShellController shell;
   final RoadStatusProvider roads;
+  final SyncProvider sync;
   late final SettingsProvider settings;
 }
 
@@ -84,6 +99,7 @@ Future<MapBed> pumpMap(
   FakeLocationSource? source,
   List<EvacuationCenter>? centers,
   ShellController? shell,
+  RoadStatusProvider? roads,
   double textScale = 1.0,
   Size size = const Size(360, 800),
 }) async {
@@ -97,12 +113,14 @@ Future<MapBed> pumpMap(
   final src = source ?? FakeLocationSource(position: _wvsu);
   final location = UserLocationProvider(source: src);
   final shellController = shell ?? ShellController();
-  final roads = RoadStatusProvider();
+  roads ??= RoadStatusProvider();
   final settings = SettingsProvider();
+  final sync = fakeSync(db: db, geo: geo, roads: roads);
 
   await tester.pumpWidget(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: sync),
         ChangeNotifierProvider.value(value: db),
         ChangeNotifierProvider.value(value: geo),
         ChangeNotifierProvider.value(value: location),
@@ -138,6 +156,7 @@ Future<MapBed> pumpMap(
     location: location,
     shell: shellController,
     roads: roads,
+    sync: sync,
   )..settings = settings;
 }
 
@@ -347,6 +366,60 @@ void main() {
     });
   });
 
+  group('a non-shelter is never routed to', () {
+    // The Dome is the nearest center to the resident, open and nearly empty:
+    // everything about it says "go here" except that it is not a shelter.
+    testWidgets('auto-route skips it and picks the nearest shelter',
+        (tester) async {
+      final h = await pumpMap(tester, centers: _centers(domeIsShelter: false));
+      final planner = RoutePlanner(h.geo.geoService);
+      final expected = planner.planNearest(_wvsu, [
+        for (final c in _centers().where((c) => c.centerName != 'Janiuay Plaza Dome'))
+          RouteTarget(
+              position: _mapPositions[c.nodeId]!, name: c.centerName, center: c),
+      ])!;
+
+      await tester.tap(find.text('Nearest open center'));
+      await settle(tester);
+
+      expect(inCard(find.text(expected.target.name)), findsOneWidget);
+      expect(inCard(find.text('Janiuay Plaza Dome')), findsNothing);
+      expect(h.db.evacuationCenters.map((c) => c.centerName),
+          isNot(contains('Janiuay Plaza Dome')));
+    });
+
+    testWidgets('asking for it by name routes to a shelter instead',
+        (tester) async {
+      final h = await pumpMap(tester, centers: _centers(domeIsShelter: false));
+      final dome =
+          h.db.allCenters.firstWhere((c) => c.centerName == 'Janiuay Plaza Dome');
+      h.shell.showMap(center: dome);
+      await settle(tester);
+
+      expect(find.textContaining('no longer a designated shelter'),
+          findsOneWidget);
+      expect(inCard(find.text('Janiuay Plaza Dome')), findsNothing);
+      expect(find.text('Route to'), findsOneWidget);
+    });
+
+    testWidgets('a target that stops being a shelter moves the resident on',
+        (tester) async {
+      final h = await pumpMap(tester);
+      h.shell.showMap(center: h.db.evacuationCenters.first); // Plaza Dome
+      await settle(tester);
+      expect(inCard(find.text('Janiuay Plaza Dome')), findsOneWidget);
+
+      h.db.debugSetCenters(_centers(domeIsShelter: false),
+          positions: _mapPositions);
+      await settle(tester);
+
+      expect(find.textContaining('no longer a designated shelter'),
+          findsOneWidget);
+      expect(inCard(find.text('Janiuay Plaza Dome')), findsNothing);
+      expect(find.text('Route to'), findsOneWidget);
+    });
+  });
+
   group('when the phone cannot find the resident', () {
     testWidgets('never routes from a made-up spot: asks them to tap the map',
         (tester) async {
@@ -424,6 +497,87 @@ void main() {
       h.roads.clearAllBlocks();
     });
 
+    testWidgets('a closed segment has a sign at its midpoint, with its own '
+        'icon and word for blocked, flooded and damaged', (tester) async {
+      // Closures as the sync leaves them: rows keyed by segment, nothing named.
+      final repo = FakeRoadStatusRepo();
+      final h =
+          await pumpMap(tester, roads: RoadStatusProvider(repository: repo));
+
+      // Three distinct segments right around the resident, so they are on
+      // screen, far enough apart that no sign sits on top of another.
+      const distance = Distance();
+      double fromStart(RoadEdge e) => distance.as(LengthUnit.Meter, _wvsu,
+          LatLng(e.start.latitude, e.start.longitude));
+      final candidates = [
+        for (final e in h.geo.geoService.edges)
+          if (e.start.id.compareTo(e.end.id) < 0) e,
+      ]..sort((a, b) => fromStart(a).compareTo(fromStart(b)));
+      final picks = <({String key, LatLng mid})>[];
+      for (final e in candidates) {
+        final mid = LatLng((e.start.latitude + e.end.latitude) / 2,
+            (e.start.longitude + e.end.longitude) / 2);
+        if (picks.every((q) => distance.as(LengthUnit.Meter, mid, q.mid) > 40)) {
+          picks.add((key: roadPairKey(e.start.id, e.end.id), mid: mid));
+        }
+        if (picks.length == 3) break;
+      }
+      expect(picks, hasLength(3));
+
+      const statuses = ['blocked', 'flooded', 'damaged'];
+      for (final (i, pick) in picks.indexed) {
+        repo.rows[pick.key] = RoadStatusRecord(
+          roadId: pick.key,
+          status: statuses[i],
+          updatedAt: DateTime.now(),
+        );
+      }
+      await h.roads.loadPersistedStatuses(
+        h.geo.geoService.namedWays,
+        edgeIndex: h.geo.geoService.edgeIndex,
+      );
+      await settle(tester);
+
+      expect(find.byType(RoadClosureMarker), findsNWidgets(3));
+
+      final camera = MapCamera.of(tester.element(find.byType(MarkerLayer)));
+      final mapTopLeft = tester.getTopLeft(find.byType(FlutterMap));
+      final icons = <IconData>{};
+      for (final (i, pick) in picks.indexed) {
+        final status = statuses[i];
+        final tone = StatusTone.values.byName(status);
+        final sign = find.byWidgetPredicate(
+            (w) => w is RoadClosureMarker && w.tone == tone);
+        expect(sign, findsOneWidget, reason: '$status has a sign');
+
+        // The icon of its status, drawn inside the sign...
+        final icon = find.descendant(of: sign, matching: find.byType(Icon));
+        expect(tester.widget<Icon>(icon).icon, tone.icon);
+        icons.add(tone.icon);
+        // ...with the status in words, for a screen reader and the label...
+        expect(
+            tester.widget<RoadClosureMarker>(sign).statusLabel.toLowerCase(),
+            status);
+        expect(find.bySemanticsLabel(RegExp('Unnamed road, ${status[0].toUpperCase()}')),
+            findsWidgets);
+
+        // ...at the middle of its segment.
+        final expected = camera.latLngToScreenOffset(pick.mid) + mapTopLeft;
+        expect((tester.getCenter(sign) - expected).distance, lessThan(2),
+            reason: "the $status sign sits on its segment's midpoint");
+      }
+      expect(icons, hasLength(3), reason: 'a different icon per status');
+
+      // Reopening a segment takes its sign away.
+      repo.rows.remove(picks.first.key);
+      await h.roads.loadPersistedStatuses(
+        h.geo.geoService.namedWays,
+        edgeIndex: h.geo.geoService.edgeIndex,
+      );
+      await settle(tester);
+      expect(find.byType(RoadClosureMarker), findsNWidgets(2));
+    });
+
     testWidgets('a closed road has a sign on the map naming it and why',
         (tester) async {
       final h = await pumpMap(tester);
@@ -484,6 +638,83 @@ void main() {
       await tester.tap(find.text('Done'));
       await settle(tester);
       expect(find.text('Where to?'), findsOneWidget);
+    });
+  });
+
+  group('fire pins', () {
+    // Close to where the resident starts, so the pin is inside the viewport.
+    IncidentMarker fire({String? note, int id = 1}) => IncidentMarker(
+          markerId: id,
+          hazardType: 'fire',
+          position: const LatLng(10.9474, 122.5036),
+          note: note,
+          createdAt: DateTime.now(),
+        );
+
+    final flame = find.byIcon(Icons.local_fire_department_rounded);
+
+    testWidgets('no pin when nothing is reported', (tester) async {
+      await pumpMap(tester);
+      expect(flame, findsNothing);
+      expect(find.textContaining('Fire reported'), findsNothing);
+    });
+
+    testWidgets('a reported fire is drawn with a flame and its time in words',
+        (tester) async {
+      final h = await pumpMap(tester);
+      final incident = fire(note: 'Smoke near the market');
+      h.sync.debugSet(incidents: [incident]);
+      await settle(tester);
+
+      // Icon and label together: never color alone.
+      expect(flame, findsOneWidget);
+      expect(find.text(fireLabel(incident)), findsOneWidget);
+      expect(find.textContaining('Fire reported at '), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(fireLabel(incident)),
+        findsOneWidget,
+        reason: 'a screen reader hears the same words',
+      );
+    });
+
+    testWidgets('tapping it shows the note', (tester) async {
+      final h = await pumpMap(tester);
+      h.sync.debugSet(incidents: [fire(note: 'Smoke near the market')]);
+      await settle(tester);
+
+      await tester.tap(flame);
+      await tester.pump();
+      expect(find.textContaining('Smoke near the market'), findsOneWidget);
+    });
+
+    testWidgets('a pin without a note says there are no details',
+        (tester) async {
+      final h = await pumpMap(tester);
+      h.sync.debugSet(incidents: [fire()]);
+      await settle(tester);
+
+      await tester.tap(flame);
+      await tester.pump();
+      expect(find.textContaining('No further details were given'),
+          findsOneWidget);
+    });
+
+    testWidgets('it is display only: the nearest-center route is unchanged',
+        (tester) async {
+      final h = await pumpMap(tester);
+      h.sync.debugSet(incidents: [fire(note: 'Right next to the start')]);
+      final planner = RoutePlanner(h.geo.geoService);
+      final expected = planner.planNearest(_wvsu, [
+        for (final c in _centers())
+          RouteTarget(
+              position: _mapPositions[c.nodeId]!, name: c.centerName, center: c),
+      ])!;
+
+      await tester.tap(find.text('Nearest open center'));
+      await settle(tester);
+
+      expect(inCard(find.text(expected.target.name)), findsOneWidget);
+      expect(find.text('Route to'), findsOneWidget);
     });
   });
 

@@ -34,6 +34,22 @@ class LocationFix {
   final double? headingDegrees;
 }
 
+/// A position with what the phone knows about how good it is: the accuracy
+/// radius and when the fix was taken. A help request sends both, so the
+/// MDRRMO can judge how far to trust it.
+class GpsFix {
+  const GpsFix(this.position, {this.accuracyM, this.time});
+
+  final LatLng position;
+
+  /// Accuracy radius in meters, or null when the phone did not say.
+  final double? accuracyM;
+
+  /// When the fix was taken, which can be well before it is read (a cached
+  /// last-known position). Null when the phone did not say.
+  final DateTime? time;
+}
+
 /// Where the app reads the user's position from. A seam so screens can be
 /// tested without a device.
 abstract class LocationSource {
@@ -43,6 +59,11 @@ abstract class LocationSource {
 
   /// The freshest position available, or null.
   Future<LatLng?> currentPosition();
+
+  /// Like [currentPosition], with the fix's accuracy and time. A last-known
+  /// fix older than [maxAge] is only used when no fresh one can be had, and its
+  /// [GpsFix.time] says how old it is.
+  Future<GpsFix?> currentFix({Duration maxAge = const Duration(minutes: 1)});
 
   /// Live readings while the user moves. Only meaningful once [check] reports
   /// [LocationStatus.ready]; errors are swallowed so listeners never crash.
@@ -100,6 +121,40 @@ class GeolocatorLocationSource implements LocationSource {
       return LatLng(position.latitude, position.longitude);
     } catch (_) {
       return null;
+    }
+  }
+
+  @override
+  Future<GpsFix?> currentFix(
+      {Duration maxAge = const Duration(minutes: 1)}) async {
+    GpsFix fix(Position p) => GpsFix(
+          LatLng(p.latitude, p.longitude),
+          accuracyM: p.accuracy,
+          time: p.timestamp,
+        );
+
+    Position? last;
+    try {
+      last = await Geolocator.getLastKnownPosition();
+    } catch (_) {
+      // Fall through to a fresh fix.
+    }
+    if (last != null &&
+        DateTime.now().difference(last.timestamp).abs() <= maxAge) {
+      return fix(last);
+    }
+    try {
+      final fresh = await Geolocator.getCurrentPosition(
+        locationSettings: AndroidSettings(
+          accuracy: LocationAccuracy.high,
+          forceLocationManager: true,
+        ),
+      ).timeout(const Duration(seconds: 15));
+      return fix(fresh);
+    } catch (_) {
+      // An old position, with its real time, beats none: the person sees its
+      // age and decides.
+      return last == null ? null : fix(last);
     }
   }
 

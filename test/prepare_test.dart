@@ -233,14 +233,30 @@ void main() {
     testWidgets('a hotline opens the dialer with the number', (tester) async {
       final launcher = FakeLauncher();
       await pumpPrepare(tester, launcher: launcher);
+      await tester.ensureVisible(find.widgetWithText(FilledButton, '911'));
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, '911'));
       await tester.pump();
       expect(launcher.opened.single.toString(), 'tel:911');
     });
 
+    testWidgets('the MDRRMO number is shown as written and dials in +63 form',
+        (tester) async {
+      final launcher = FakeLauncher();
+      await pumpPrepare(tester, launcher: launcher);
+      final button = find.widgetWithText(FilledButton, '0930 920 0205');
+      await tester.ensureVisible(button);
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pump();
+      expect(launcher.opened.single.toString(), 'tel:+639309200205');
+    });
+
     testWidgets('says so when the phone cannot make calls', (tester) async {
       final launcher = FakeLauncher()..succeed = false;
       await pumpPrepare(tester, launcher: launcher);
+      await tester.ensureVisible(find.widgetWithText(FilledButton, '143'));
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, '143'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.textContaining('dial 143 yourself'), findsOneWidget);
@@ -347,6 +363,8 @@ void main() {
       expect(find.text('Emergency numbers'), findsOneWidget);
 
       // Home's call buttons are real: they reach the dialer.
+      await tester.ensureVisible(find.widgetWithText(FilledButton, '911'));
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, '911'));
       await tester.pump();
       expect(launcher.opened.single.toString(), 'tel:911');
@@ -362,6 +380,8 @@ void main() {
           .data!;
 
       final before = currentTip();
+      await tester.ensureVisible(find.text('Another tip'));
+      await tester.pump();
       await tester.tap(find.text('Another tip'));
       await tester.pumpAndSettle(); // the old tip fades out first
       expect(currentTip(), isNot(before));

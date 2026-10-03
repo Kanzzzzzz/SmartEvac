@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../domain/services/notification_permission.dart';
+import '../../state/push_provider.dart';
 import '../../state/shell_controller.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../centers/centers_screen.dart';
 import '../home_screen.dart';
 import '../map_screen.dart';
@@ -33,6 +36,44 @@ class _ShellView extends StatefulWidget {
 
 class _ShellViewState extends State<_ShellView> {
   final Set<AppTab> _visited = {AppTab.home};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askForNotifications());
+  }
+
+  /// When the app opens (right after onboarding the first time) with alert
+  /// notifications wanted but not allowed by the phone, explains what they are
+  /// for and offers to turn them on. Not asked when push is off in this build or
+  /// the resident switched alert notifications off in Settings. "Not now" is not
+  /// remembered; Settings keeps a "Notifications are off" row either way.
+  Future<void> _askForNotifications() async {
+    if (!mounted) return;
+    final push = context.read<PushProvider>();
+    await push.ready;
+    if (!mounted || !push.isAvailable || !push.enabled) return;
+    await push.refresh();
+    if (!mounted || push.access == NotificationAccess.granted) return;
+    final access = push.access;
+
+    final turnOn = await showConfirmDialog(
+      context,
+      icon: Icons.notifications_active_rounded,
+      title: 'Turn on notifications?',
+      message: 'Get alerts from MDRRMO about typhoons, earthquakes and fires.',
+      confirmLabel: 'Turn on',
+      cancelLabel: 'Not now',
+    );
+    if (!turnOn) return;
+
+    if (access == NotificationAccess.denied) {
+      await push.requestPermission(); // the system's own question
+    } else {
+      // The system will not ask again: only the phone's settings can do it.
+      await push.openSystemSettings();
+    }
+  }
 
   static const _destinations = <(AppTab, IconData, IconData, String)>[
     (AppTab.home, Icons.home_outlined, Icons.home_rounded, 'Home'),

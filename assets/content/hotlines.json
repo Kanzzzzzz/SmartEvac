@@ -1,4 +1,5 @@
 {
+  "help": "mdrrmo",
   "national": [
     {
       "id": "911",
@@ -13,5 +14,30 @@
       "number": "143"
     }
   ],
-  "local": []
+  "local": [
+    {
+      "id": "mdrrmo",
+      "name": { "en": "MDRRMO", "fil": "MDRRMO", "hil": "MDRRMO" },
+      "detail": { "en": "Janiuay disaster risk reduction and management office", "fil": "Tanggapan ng Janiuay sa pagbabawas at pamamahala ng panganib sa sakuna", "hil": "Opisina sang Janiuay sa pagpamenos kag pagdumala sang peligro sa kalamidad" },
+      "number": "0930 920 0205"
+    },
+    {
+      "id": "pnp-janiuay",
+      "name": { "en": "PNP Janiuay", "fil": "PNP Janiuay", "hil": "PNP Janiuay" },
+      "detail": { "en": "Police", "fil": "Pulisya", "hil": "Pulis" },
+      "number": "0998 598 6211"
+    },
+    {
+      "id": "bfp-janiuay",
+      "name": { "en": "BFP Janiuay", "fil": "BFP Janiuay", "hil": "BFP Janiuay" },
+      "detail": { "en": "Fire emergencies", "fil": "Mga emerhensiya sa sunog", "hil": "Mga emerhensiya sa sunog" },
+      "number": "0970 550 9669"
+    },
+    {
+      "id": "rhu-janiuay",
+      "name": { "en": "RHU Janiuay", "fil": "RHU Janiuay", "hil": "RHU Janiuay" },
+      "detail": { "en": "Health and medical help", "fil": "Tulong sa kalusugan at medikal", "hil": "Bulig sa kahimsog kag medikal" },
+      "number": "0985 547 0512"
+    }
+  ]
 }

@@ -1,4 +1,7 @@
+import 'support/help_fakes.dart';
 import 'package:evacuation_app/domain/services/launcher_service.dart';
+import 'package:evacuation_app/domain/services/notification_permission.dart';
+import 'package:evacuation_app/presentation/state/push_provider.dart';
 import 'package:evacuation_app/presentation/screens/settings/settings_screen.dart';
 import 'package:evacuation_app/presentation/screens/shell/app_shell.dart';
 import 'package:evacuation_app/presentation/state/preparedness_provider.dart';
@@ -11,28 +14,36 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
+import 'support/push_fakes.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('AppShell', () {
-    Future<void> pumpShell(WidgetTester tester) async {
+    Future<void> pumpShell(WidgetTester tester,
+        {PushBed? bed}) async {
+      bed ??= PushBed();
+      await bed.push.start();
       tester.view.physicalSize = const Size(360, 1800) * 3;
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
 
       final geo = await loadGeo(tester);
       final content = await loadContent(tester);
+      final db = dbWith([
+        center(1, 'Middle Gym'),
+        center(2, 'Nearest Plaza'),
+      ]);
       await tester.pumpWidget(
         MultiProvider(
           providers: [
             ChangeNotifierProvider.value(value: content),
             ChangeNotifierProvider.value(value: PreparednessProvider()),
             Provider<Launcher>.value(value: FakeLauncher()),
-            ChangeNotifierProvider.value(value: dbWith([
-              center(1, 'Middle Gym'),
-              center(2, 'Nearest Plaza'),
-            ])),
+            ChangeNotifierProvider.value(value: bed.push),
+            ChangeNotifierProvider.value(value: db),
+            ChangeNotifierProvider.value(value: fakeSync(db: db, geo: geo)),
+            ChangeNotifierProvider.value(value: helpProvider()),
             ChangeNotifierProvider.value(value: geo),
             ChangeNotifierProvider.value(
               value: UserLocationProvider(source: FakeLocationSource()),
@@ -45,6 +56,82 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
     }
+
+    group('the notification prompt', () {
+      testWidgets('does not appear when notifications are already on',
+          (tester) async {
+        await pumpShell(tester);
+        expect(find.text('Turn on notifications?'), findsNothing);
+      });
+
+      testWidgets('appears on opening while they are off and says what it is '
+          'for; Turn on asks the system', (tester) async {
+        final bed = PushBed(access: NotificationAccess.denied);
+        await pumpShell(tester, bed: bed);
+
+        expect(find.text('Turn on notifications?'), findsOneWidget);
+        expect(
+            find.text('Get alerts from MDRRMO about typhoons, earthquakes and '
+                'fires.'),
+            findsOneWidget);
+        await tester.tap(find.text('Turn on'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(bed.permission.requests, 1);
+        expect(bed.permission.settingsOpened, 0);
+        expect(find.text('Turn on notifications?'), findsNothing);
+        // Allowed: the phone is subscribed.
+        expect(bed.messaging.current, {'alerts'});
+      });
+
+      testWidgets('Not now leaves everything alone and asks only once',
+          (tester) async {
+        final bed = PushBed(access: NotificationAccess.denied);
+        await pumpShell(tester, bed: bed);
+
+        await tester.tap(find.text('Not now'));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(bed.permission.requests, 0);
+        expect(bed.permission.settingsOpened, 0);
+        expect(bed.messaging.calls, isEmpty);
+
+        // Moving around the app does not bring it back.
+        await tester.tap(find.descendant(
+            of: find.byType(NavigationBar), matching: find.text('Centers')));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Turn on notifications?'), findsNothing);
+      });
+
+      testWidgets('when the system will not ask again, Turn on opens the '
+          "phone's settings", (tester) async {
+        final bed = PushBed(access: NotificationAccess.blocked);
+        await pumpShell(tester, bed: bed);
+
+        await tester.tap(find.text('Turn on'));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(bed.permission.requests, 0);
+        expect(bed.permission.settingsOpened, 1);
+      });
+
+      testWidgets('is not asked when push is off in this build',
+          (tester) async {
+        final bed = PushBed(access: NotificationAccess.denied);
+        bed.messaging.initializeFails = StateError('no google-services.json');
+        await pumpShell(tester, bed: bed);
+        expect(find.text('Turn on notifications?'), findsNothing);
+      });
+
+      testWidgets('is not asked after the resident switched alerts off',
+          (tester) async {
+        SharedPreferences.setMockInitialValues(
+            {PushProvider.enabledKey: false});
+        final bed = PushBed(access: NotificationAccess.denied);
+        await pumpShell(tester, bed: bed);
+        expect(find.text('Turn on notifications?'), findsNothing);
+      });
+    });
 
     testWidgets('has five labeled destinations and opens on Home',
         (tester) async {
@@ -118,9 +205,14 @@ void main() {
       addTearDown(tester.view.reset);
 
       final settings = await SettingsProvider.load();
+      final bed = PushBed();
+      await bed.push.start();
       await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: settings,
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: settings),
+            ChangeNotifierProvider.value(value: bed.push),
+          ],
           child: MaterialApp(
             theme: AppTheme.light(),
             home: const Scaffold(body: SettingsScreen()),
@@ -152,9 +244,15 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
 
+      // Notifications off, so the extra "Notifications are off" row is measured.
+      final bed = PushBed(access: NotificationAccess.denied);
+      await bed.push.start();
       await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: SettingsProvider(),
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: SettingsProvider()),
+            ChangeNotifierProvider.value(value: bed.push),
+          ],
           child: MaterialApp(
             theme: AppTheme.light(),
             builder: (context, child) => MediaQuery(

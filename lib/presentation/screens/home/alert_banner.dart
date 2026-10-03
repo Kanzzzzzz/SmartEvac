@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../data/content/alert_status.dart';
+import '../../format.dart';
 import '../../theme/status_colors.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/pressable.dart';
@@ -22,6 +23,14 @@ IconData iconForAlert(AlertLevel level) => switch (level) {
       AlertLevel.evacuate => Icons.campaign_rounded,
     };
 
+/// "Updated 5 min ago", from the last time this phone heard from the server,
+/// or "Not updated yet" when it never has. An old alert is never shown as if it
+/// were fresh.
+String updatedText(AlertStatus status) {
+  final at = status.updatedAt;
+  return at == null ? 'Not updated yet' : 'Updated ${formatWhen(at)}';
+}
+
 /// The "is there danger?" card. Colour, icon and words all carry the level, so
 /// it still reads correctly in greyscale or for a colour-blind resident.
 class AlertBanner extends StatelessWidget {
@@ -40,7 +49,7 @@ class AlertBanner extends StatelessWidget {
       onTap: onDetails,
       borderRadius: Radii.lgAll,
       semanticLabel: 'Alert status: ${status.level.label}. ${status.headline} '
-          'Opens details.',
+          '${updatedText(status)}. Opens details.',
       minSize: const Size(kMinTouch, kMinTouch),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -71,6 +80,12 @@ class AlertBanner extends StatelessWidget {
                     Text(
                       status.headline,
                       style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: colors.foreground),
+                    ),
+                    const SizedBox(height: Space.xs),
+                    Text(
+                      updatedText(status),
+                      style: theme.textTheme.bodySmall
                           ?.copyWith(color: colors.foreground),
                     ),
                     const SizedBox(height: Space.sm),
@@ -139,7 +154,7 @@ class AlertDetailSheet extends StatelessWidget {
             Text(status.detail, style: theme.textTheme.bodyMedium),
             const SizedBox(height: Space.xl),
             Text(
-              'Source: ${status.source}',
+              '${updatedText(status)} · Source: ${status.source}',
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),

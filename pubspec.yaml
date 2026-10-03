@@ -41,11 +41,17 @@ dependencies:
   geolocator: ^13.0.4
   sqflite: ^2.4.2
   path: ^1.9.0
-  bcrypt: ^1.1.3
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   url_launcher: ^6.3.2
+  supabase_flutter: ^2.18.0
+  permission_handler: ^12.0.1
+  device_info_plus: ^13.3.0
+  firebase_core: ^4.15.0
+  firebase_messaging: ^16.7.0
+  flutter_local_notifications: ^19.0.0
+  connectivity_plus: ^6.1.4
 
 dev_dependencies:
   flutter_test:
@@ -58,6 +64,8 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   sqflite_common_ffi: ^2.4.0+3
+  http: ^1.6.0
+  fake_async: ^1.3.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -75,6 +83,9 @@ flutter:
     - assets/data/smartevaclogo.png
     - assets/content/
     - assets/images/centers/
+    # The config directory, not the single file: a fresh clone without
+    # config/supabase.json still builds, and the app then runs with sync off.
+    - config/
 
   # Atkinson Hyperlegible (SIL OFL, see assets/fonts/OFL.txt) is bundled so the
   # app renders the same typeface offline.

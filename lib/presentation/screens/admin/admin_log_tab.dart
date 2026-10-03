@@ -26,7 +26,9 @@ IconData _iconFor(AuditCategory c) => switch (c) {
       AuditCategory.other => Icons.history_rounded,
     };
 
-/// Log: the full audit trail, newest first, in plain sentences.
+/// Log: the latest 100 rows of the server's audit trail, newest first, in
+/// plain sentences. Read-only. When the server cannot be reached it shows the
+/// copy saved by the last successful read, and says so.
 class AdminLogTab extends StatefulWidget {
   const AdminLogTab({super.key});
 
@@ -41,30 +43,60 @@ class _AdminLogTabState extends State<AdminLogTab> {
   Widget build(BuildContext context) {
     final db = context.watch<DatabaseProvider>();
     final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
 
-    String? nameOf(int id) {
-      for (final c in db.evacuationCenters) {
-        if (c.centerId == id) return c.centerName;
+    String? nameOf(int serverId) {
+      // Every stored center: an old audit row about a non-shelter keeps its name.
+      for (final c in db.allCenters) {
+        if (c.serverId == serverId) return c.centerName;
       }
       return null;
     }
 
     final entries = [
-      for (final u in db.recentUpdates)
-        (update: u, entry: describeAudit(u, centerName: nameOf)),
+      for (final e in db.logEntries)
+        (row: e, entry: describeLogEntry(e, centerName: nameOf)),
     ];
     final shown = _filter.category == null
         ? entries
         : entries.where((e) => e.entry.category == _filter.category).toList();
 
+    final fetchedAt = db.logFetchedAt;
+    final notice = db.logNotice;
+
     return PageScroll(
-      onRefresh: db.loadRecentUpdates,
+      onRefresh: db.loadLog,
       children: [
         const ScreenTitle(
           title: 'Log',
-          subtitle: 'Everything done from this dashboard, newest first.',
+          subtitle: 'The latest 100 changes made by MDRRMO staff, newest first.',
         ),
         const SizedBox(height: Space.lg),
+        if (notice != null || (db.logFromCache && fetchedAt != null)) ...[
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.cloud_off_rounded,
+                    size: 20, color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: Text(
+                    [
+                      ?notice,
+                      if (db.logFromCache && fetchedAt != null)
+                        'Last updated ${formatWhen(fetchedAt)}.',
+                    ].join(' '),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+        ],
         Wrap(
           spacing: Space.sm,
           runSpacing: Space.sm,
@@ -78,11 +110,25 @@ class _AdminLogTabState extends State<AdminLogTab> {
           ],
         ),
         const SizedBox(height: Space.lg),
-        if (entries.isEmpty)
+        if (entries.isEmpty && db.logLoading)
+          const Padding(
+            padding: EdgeInsets.all(Space.xl),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (entries.isEmpty && notice != null)
+          EmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: 'The log could not be loaded',
+            message: 'It has not been saved on this phone yet. Connect and '
+                'try again.',
+            actionLabel: 'Try again',
+            onAction: db.loadLog,
+          )
+        else if (entries.isEmpty)
           const EmptyState(
             icon: Icons.history_rounded,
             title: 'Nothing recorded yet',
-            message: 'Changes made from this dashboard appear here.',
+            message: 'Changes made by MDRRMO staff appear here.',
           )
         else if (shown.isEmpty)
           EmptyState(
@@ -100,7 +146,8 @@ class _AdminLogTabState extends State<AdminLogTab> {
                   if (i > 0) const Divider(),
                   Semantics(
                     label: '${item.entry.text}, '
-                        '${formatWhen(item.update.timestamp)}',
+                        '${formatWhen(item.row.timestamp)}, '
+                        '${item.row.adminName ?? 'unknown officer'}',
                     excludeSemantics: true,
                     child: Padding(
                       padding: const EdgeInsets.all(Space.lg),
@@ -117,11 +164,9 @@ class _AdminLogTabState extends State<AdminLogTab> {
                                 Text(item.entry.text,
                                     style: theme.textTheme.bodyMedium),
                                 Text(
-                                  '${formatWhen(item.update.timestamp)} · '
-                                  'admin ${item.update.adminId}',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                      color:
-                                          theme.colorScheme.onSurfaceVariant),
+                                  '${formatWhen(item.row.timestamp)} · '
+                                  '${item.row.adminName ?? 'Unknown officer'}',
+                                  style: muted,
                                 ),
                               ],
                             ),

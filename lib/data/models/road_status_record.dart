@@ -8,8 +8,11 @@ class RoadStatusRecord {
   final String roadId;
   final String? roadName;
   final String status;
-  final int? updatedBy;
+  final String? updatedBy;
   final DateTime updatedAt;
+
+  /// Why the road is closed, as the MDRRMO wrote it (null when none given).
+  final String? reason;
 
   RoadStatusRecord({
     required this.roadId,
@@ -17,6 +20,7 @@ class RoadStatusRecord {
     required this.status,
     this.updatedBy,
     required this.updatedAt,
+    this.reason,
   });
 
   factory RoadStatusRecord.fromMap(Map<String, dynamic> map) {
@@ -24,9 +28,10 @@ class RoadStatusRecord {
       roadId: map['road_id'] as String,
       roadName: map['road_name'] as String?,
       status: map['status'] as String,
-      updatedBy: map['updated_by'] as int?,
+      updatedBy: map['updated_by']?.toString(),
       // Stored as UTC; show it in the device's local time.
       updatedAt: DateTime.parse(map['updated_at'] as String).toLocal(),
+      reason: map['reason'] as String?,
     );
   }
 
@@ -37,6 +42,7 @@ class RoadStatusRecord {
       'status': status,
       'updated_by': updatedBy,
       'updated_at': updatedAt.toUtc().toIso8601String(),
+      'reason': reason,
     };
   }
 }

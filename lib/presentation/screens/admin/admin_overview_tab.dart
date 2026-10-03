@@ -7,6 +7,7 @@ import '../../state/database_provider.dart';
 import '../../state/road_status_provider.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/area_notice.dart';
 import '../../widgets/capacity_meter.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/page_scroll.dart';
@@ -35,18 +36,16 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
     super.dispose();
   }
 
-  Future<void> _refresh() async {
-    final db = context.read<DatabaseProvider>();
-    await db.loadEvacuationCenters();
-    await db.loadRecentUpdates();
-  }
+  Future<void> _refresh() => context.read<DatabaseProvider>().refreshFromServer();
 
   @override
   Widget build(BuildContext context) {
     final db = context.watch<DatabaseProvider>();
     final roads = context.watch<RoadStatusProvider>();
 
-    final all = db.evacuationCenters;
+    // Home's rule: shelters inside the covered area, nothing else.
+    final split = db.areaSplit;
+    final all = split.visible;
     final occupied = db.getTotalCurrentOccupancy();
     final free = all
         .where((c) => c.currentStatus != CenterStatus.closed)
@@ -118,6 +117,7 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
           title: 'Evacuation centers',
           subtitle: '${all.length} in total',
         ),
+        AreaNotice(hiddenCount: split.hiddenCount),
         const SizedBox(height: Space.md),
         TextField(
           controller: _search,
@@ -201,7 +201,7 @@ class _CenterAdminCard extends StatelessWidget {
 
     final saved = await adminSave(
         context, db.updateCenterStatus(center.centerId!, status));
-    if (!saved || !context.mounted) return;
+    if (!saved.ok || !context.mounted) return;
 
     // The provider keeps a full center Full, so report what actually happened.
     final actual = db.evacuationCenters
@@ -216,7 +216,8 @@ class _CenterAdminCard extends StatelessWidget {
       actionLabel: actual == previous ? null : 'Undo',
       onAction: actual == previous
           ? null
-          : () => db.updateCenterStatus(center.centerId!, previous),
+          : () => adminSave(
+              context, db.updateCenterStatus(center.centerId!, previous)),
     );
   }
 
@@ -229,9 +230,19 @@ class _CenterAdminCard extends StatelessWidget {
           ? db.addPeopleToCenter(id, delta)
           : db.removePeopleFromCenter(id, -delta),
     );
-    if (!saved || !context.mounted) return;
+    if (!saved.ok || !context.mounted) return;
 
-    final n = delta.abs();
+    // The server clamps to 0..capacity, so report what it really did.
+    final n = (saved.applied ?? delta).abs();
+    if (n == 0) {
+      showAppSnack(
+        context,
+        delta > 0
+            ? '${center.centerName} is already full, so nobody was added'
+            : '${center.centerName} is already empty, so nobody was removed',
+      );
+      return;
+    }
     final who = n == 1 ? '1 person' : '$n people';
     showAppSnack(
       context,
@@ -239,9 +250,12 @@ class _CenterAdminCard extends StatelessWidget {
           ? 'Added $who to ${center.centerName}'
           : 'Removed $who from ${center.centerName}',
       actionLabel: 'Undo',
-      onAction: () => delta > 0
-          ? db.removePeopleFromCenter(id, n)
-          : db.addPeopleToCenter(id, n),
+      onAction: () => adminSave(
+        context,
+        delta > 0
+            ? db.removePeopleFromCenter(id, n)
+            : db.addPeopleToCenter(id, n),
+      ),
     );
   }
 

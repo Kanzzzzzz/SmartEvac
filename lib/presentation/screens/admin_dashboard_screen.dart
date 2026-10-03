@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -9,10 +11,11 @@ import 'admin/admin_overview_tab.dart';
 import 'admin/admin_roads_tab.dart';
 import 'admin_login_screen.dart';
 
-/// MDRRMO admin: centers and occupancy, road status (read-only; roads are
+/// MDRRMO officer: centers and occupancy, road status (read-only; roads are
 /// blocked from the web dashboard) and the audit log, in three tabs.
-/// Everything here changes real data, so every action that residents would
-/// feel asks first and can be undone.
+/// Everything here changes real data on the server, so every action that
+/// residents would feel asks first and can be undone, and nothing is saved
+/// while the phone is offline.
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
 
@@ -23,6 +26,10 @@ class AdminDashboardScreen extends StatefulWidget {
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _index = 0;
 
+  /// Set once this screen has started to go back to the sign-in form, so
+  /// signing out by hand and being signed out by the server cannot both push it.
+  bool _leaving = false;
+
   @override
   void initState() {
     super.initState();
@@ -31,14 +38,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final db = context.read<DatabaseProvider>();
-      db.loadEvacuationCenters();
-      db.loadRecentUpdates();
+      db.refreshProfile(); // signs out a user whose admin profile is gone
+      db.refreshFromServer();
     });
+  }
+
+  void _toSignIn() {
+    _leaving = true;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const AdminLoginScreen()),
+    );
   }
 
   Future<void> _signOut() async {
     final db = context.read<DatabaseProvider>();
-    final navigator = Navigator.of(context);
     final ok = await showConfirmDialog(
       context,
       icon: Icons.logout_rounded,
@@ -46,19 +59,49 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       message: 'You will need to sign in again to change anything.',
       confirmLabel: 'Sign out',
     );
-    if (!ok) return;
+    if (!ok || !mounted) return;
     HapticFeedback.mediumImpact();
+    _leaving = true;
     await db.logout();
-    navigator.pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const AdminLoginScreen()),
-    );
+    if (mounted) _toSignIn();
   }
 
   @override
   Widget build(BuildContext context) {
+    final db = context.watch<DatabaseProvider>();
+    final profile = db.profile;
+    final theme = Theme.of(context);
+
+    // Signed out from elsewhere (the server says this account is no longer an
+    // officer): leave rather than keep showing officer data.
+    if (!db.isLoggedIn && !_leaving) {
+      _leaving = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _toSignIn();
+      });
+    }
+
+    // Two lines (title, then name and role) must fit at any text size.
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('MDRRMO admin'),
+        toolbarHeight: math.max(kToolbarHeight, 56 * scale),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('MDRRMO admin'),
+            if (profile != null)
+              Text(
+                '${profile.name} · ${profile.roleLabel}',
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Sign out',

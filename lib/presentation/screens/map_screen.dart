@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/models/evacuation_center.dart';
+import '../../data/models/incident_marker.dart';
 import '../../data/sources/geojson_service.dart';
 import '../../domain/services/area_filter.dart';
 import '../../domain/services/center_ranking.dart';
@@ -19,6 +20,7 @@ import '../state/geojson_provider.dart';
 import '../state/road_status_provider.dart';
 import '../state/settings_provider.dart';
 import '../state/shell_controller.dart';
+import '../state/sync_provider.dart';
 import '../state/user_location_provider.dart';
 import '../theme/tokens.dart';
 import '../widgets/location_banner.dart';
@@ -336,11 +338,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
 
   Future<void> _routeToCenter(EvacuationCenter center) async {
     if (!center.isAvailable) {
-      final why = center.currentStatus == CenterStatus.closed
-          ? 'closed'
-          : 'full';
-      _flash('${center.centerName} is $why. Showing the nearest open center '
-          'instead.');
+      _flash('${center.centerName} ${_whyUnavailable(center)}. Showing the '
+          'nearest open center instead.');
       return _routeToNearest();
     }
     final start = await _ensureStart(() => _routeToCenter(center));
@@ -464,17 +463,27 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     if (centerId == null || _phase != RoutePhase.active) return;
     if (_autoReroutedFrom == centerId) return;
 
+    // Looked up among every stored center, not just shelters: a target that
+    // stops being a designated shelter has to trigger a re-route too.
     EvacuationCenter? live;
-    for (final c in db.evacuationCenters) {
+    for (final c in db.allCenters) {
       if (c.centerId == centerId) live = c;
     }
     if (live == null || live.isAvailable) return;
 
     _autoReroutedFrom = centerId;
-    final why = live.currentStatus == CenterStatus.closed ? 'closed' : 'full';
-    _flash('${live.centerName} just became $why. Finding the nearest open '
-        'center.', warning: true);
+    _flash('${live.centerName} ${_whyUnavailable(live, changed: true)}. '
+        'Finding the nearest open center.', warning: true);
     _routeToNearest();
+  }
+
+  /// Why [center] cannot take people, as a verb phrase ("is full", "just
+  /// became closed", "is no longer a designated shelter").
+  String _whyUnavailable(EvacuationCenter center, {bool changed = false}) {
+    if (!center.isShelter) return 'is no longer a designated shelter';
+    final state =
+        center.currentStatus == CenterStatus.closed ? 'closed' : 'full';
+    return changed ? 'just became $state' : 'is $state';
   }
 
   void _clearRoute() {
@@ -633,6 +642,15 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     );
   }
 
+  void _onIncidentTap(IncidentMarker incident) {
+    HapticFeedback.selectionClick();
+    final note = incident.note;
+    _flash(
+      '${fireLabel(incident)}. ${note ?? 'No further details were given.'}',
+      warning: true,
+    );
+  }
+
   void _onClosureTap(String roadName, RoadStatus status) {
     HapticFeedback.selectionClick();
     _flash(
@@ -763,6 +781,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     final geo = context.watch<GeoJsonProvider>();
     final db = context.watch<DatabaseProvider>();
     final roads = context.watch<RoadStatusProvider>();
+    final incidents = context.watch<SyncProvider>().incidents;
     final settings = context.watch<SettingsProvider>();
     final location = context.watch<UserLocationProvider>();
     final theme = Theme.of(context);
@@ -836,6 +855,34 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
             showLabel: _showLabels,
             onTap: () => _onClosureTap(c.way.name, c.status),
           ),
+        ),
+      // Closed segments (what the sync delivers): a sign at the middle of
+      // each, with the icon and label of its status, so the red line is never
+      // the only sign of a closure.
+      for (final s in roads.segmentClosures)
+        Marker(
+          point: LatLng(
+            (s.edge.start.latitude + s.edge.end.latitude) / 2,
+            (s.edge.start.longitude + s.edge.end.longitude) / 2,
+          ),
+          width: kMarkerSize,
+          height: kMarkerSize,
+          child: RoadClosureMarker(
+            roadName: s.closure.roadName ?? 'Unnamed road',
+            tone: toneForRoad(s.closure.status),
+            statusLabel: labelForRoad(s.closure.status),
+            showLabel: _showLabels,
+            onTap: () => _onClosureTap(
+                s.closure.roadName ?? 'Unnamed road', s.closure.status),
+          ),
+        ),
+      // Reported fires: shown for information only, routing ignores them.
+      for (final i in incidents)
+        Marker(
+          point: i.position,
+          width: kMarkerSize,
+          height: kMarkerSize,
+          child: FireMarker(incident: i, onTap: () => _onIncidentTap(i)),
         ),
       for (final c in split.visible)
         if (db.positionOf(c) case final position?)

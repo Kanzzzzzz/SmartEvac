@@ -57,6 +57,27 @@ class UserLocationProvider extends ChangeNotifier {
     }
   }
 
+  /// Reads a position with its accuracy and the time of the fix, asking for
+  /// permission when it has not been decided. Returns null, and leaves
+  /// [status] saying why, when there is no fix; it never makes one up. Shares
+  /// what it reads with [position] so Home and the map stay in step.
+  Future<GpsFix?> readGpsFix({bool requestPermission = true}) async {
+    final status = await _source.check(requestPermission: requestPermission);
+    _status = status;
+    GpsFix? fix;
+    if (status == LocationStatus.ready) {
+      fix = await _source.currentFix();
+      if (fix != null) {
+        _position = fix.position;
+        _updatedAt = DateTime.now();
+      } else {
+        _status = LocationStatus.unavailable;
+      }
+    }
+    notifyListeners();
+    return fix;
+  }
+
   /// Live readings while the user moves (used by the map while routing).
   Stream<LocationFix> watch() => _source.updates();
 

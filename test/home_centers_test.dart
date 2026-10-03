@@ -66,6 +66,8 @@ void main() {
         geo: geo,
         location: location,
         shell: ShellController(),
+        // The help card is on Home too: the list builds lazily.
+        size: const Size(360, 2600),
       );
 
       expect(find.text('Allow location'), findsOneWidget);
@@ -171,6 +173,7 @@ void main() {
         geo: geo,
         location: UserLocationProvider(source: FakeLocationSource()),
         shell: ShellController(),
+        size: const Size(360, 2600),
       );
       expect(find.text('No evacuation centers yet'), findsOneWidget);
     });

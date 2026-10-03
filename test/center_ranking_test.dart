@@ -10,6 +10,7 @@ EvacuationCenter c(
   int occupancy = 0,
   int capacity = 100,
   String status = CenterStatus.open,
+  bool isShelter = true,
 }) =>
     EvacuationCenter(
       nodeId: node,
@@ -17,6 +18,7 @@ EvacuationCenter c(
       maxCapacity: capacity,
       currentOccupancy: occupancy,
       currentStatus: status,
+      isShelter: isShelter,
     );
 
 void main() {
@@ -31,6 +33,22 @@ void main() {
   LatLng? positionOf(EvacuationCenter e) => positions[e.nodeId];
 
   group('rankCenters', () {
+    test('never lists a non-shelter, even the nearest one, in either mode', () {
+      final centers = [
+        c(2, 'nearest but not a shelter', isShelter: false),
+        c(1, 'shelter'),
+      ];
+      for (final onlyAvailable in [false, true]) {
+        final ranked = rankCenters(
+          centers,
+          from: user,
+          positionOf: positionOf,
+          onlyAvailable: onlyAvailable,
+        );
+        expect(ranked.map((r) => r.center.centerName), ['shelter']);
+      }
+    });
+
     test('orders available centers nearest first', () {
       final ranked = rankCenters(
         [c(1, 'B'), c(3, 'C'), c(2, 'A')],

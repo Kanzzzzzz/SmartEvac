@@ -25,7 +25,9 @@ class AreaSplit {
       AreaConfig.current.showPlacesOutside ? 0 : outside.length;
 }
 
-/// Splits [centers] against [AreaConfig.current].
+/// Splits [centers] against [AreaConfig.current]. Non-shelters are dropped
+/// first, so nothing downstream (lists, counts, map markers, routing targets)
+/// can see one.
 ///
 /// A center whose position is unknown is treated as inside, so a missing
 /// coordinate never makes a shelter disappear.
@@ -36,7 +38,7 @@ AreaSplit splitByArea(
   final area = AreaConfig.current;
   final inside = <EvacuationCenter>[];
   final outside = <EvacuationCenter>[];
-  for (final center in centers) {
+  for (final center in centers.shelters) {
     final position = positionOf(center);
     if (position == null || area.contains(position)) {
       inside.add(center);

@@ -24,8 +24,17 @@ class UrlLauncher implements Launcher {
 
 /// A `tel:` link that opens the dialer with [number] filled in. The user still
 /// presses call, so nothing is dialed by accident.
-Uri telUri(String number) =>
-    Uri(scheme: 'tel', path: number.replaceAll(RegExp(r'[^0-9+*#]'), ''));
+///
+/// A Philippine number written with its leading 0 (`0930 920 0205`) is dialed
+/// in international form (`tel:+639309200205`), so it works from any SIM.
+/// Short codes (`911`, `143`) and numbers already starting with + are kept.
+Uri telUri(String number) {
+  final cleaned = number.replaceAll(RegExp(r'[^0-9+*#]'), '');
+  final dial = RegExp(r'^0[0-9]{9,10}$').hasMatch(cleaned)
+      ? '+63${cleaned.substring(1)}'
+      : cleaned;
+  return Uri(scheme: 'tel', path: dial);
+}
 
 /// An `sms:` link that opens the messaging app with [body] filled in. Works
 /// without a data connection.

@@ -27,10 +27,15 @@ class AlertStatus {
     required this.headline,
     required this.detail,
     required this.source,
-    required this.updatedAt,
+    this.updatedAt,
+    this.hazardType,
   });
 
   final AlertLevel level;
+
+  /// The server's hazard (`typhoon`, `earthquake`, `fire`, `none`), or null
+  /// when the alert does not come from the server.
+  final String? hazardType;
 
   /// One line, readable at a glance.
   final String headline;
@@ -41,49 +46,75 @@ class AlertStatus {
   /// Who issued it, e.g. "Janiuay MDRRMO" or "PAGASA".
   final String source;
 
-  final DateTime updatedAt;
+  /// When this phone last heard from the server, or null if it never has.
+  /// Shown as "Updated ...", so an old advisory is never mistaken for fresh.
+  final DateTime? updatedAt;
+
+  /// True while the MDRRMO has an earthquake or typhoon alert active (any
+  /// level above normal). Only then does Home offer "Request help" and the
+  /// call button under it.
+  bool get allowsHelpRequest =>
+      level != AlertLevel.normal &&
+      (hazardType == 'earthquake' || hazardType == 'typhoon');
 }
 
-/// Where the home screen's alert banner gets its content.
+/// Turns the server's active disaster into what the home banner shows.
 ///
-/// **This is placeholder data.** Nothing here reaches the network: it returns
-/// a fixed "Normal" status so the UI is complete and reviewable.
+/// * The level maps one to one ([AlertLevel] has the server's four names).
+/// * The headline comes from hazard and level: "Typhoon warning",
+///   "Earthquake advisory", "Fire evacuation"; or "No active alert" when the
+///   hazard is none or the level is normal.
+/// * The detail is the MDRRMO's message, or the level's default advice.
 ///
-/// ## Connecting a real source later
-///
-/// Replace the body of [current] with a real lookup and nothing else in the
-/// app has to change — the home screen only ever calls this one function.
-/// Two realistic options:
-///
-/// * **MDRRMO-published feed.** The Janiuay MDRRMO posts a small JSON file
-///   somewhere it controls; fetch and parse it here. Best fit, because the
-///   municipality decides what residents are told.
-/// * **PAGASA.** Their public bulletins are aimed at people, not machines, so
-///   expect to scrape or to relay them through a service you run. Check their
-///   terms before automating anything.
-///
-/// Whatever you use, keep the last good value on disk and return it when the
-/// network fails: residents open this app precisely when the network is bad.
-abstract final class AlertSource {
-  /// The advisory to show right now.
-  ///
-  /// Returns placeholder content until a real source is connected.
-  static AlertStatus current() {
-    return AlertStatus(
-      level: AlertLevel.normal,
-      headline: 'No active weather or hazard warning.',
-      detail: 'This is placeholder text. SmartEvac is not yet connected to a '
-          'live advisory feed, so this card does not reflect real conditions. '
-          'Always follow the Janiuay MDRRMO and PAGASA for official '
-          'warnings.\n\n'
-          'To connect a real source, see AlertSource in '
-          'lib/data/content/alert_status.dart.',
-      source: 'Placeholder, not a live feed',
-      updatedAt: DateTime.now(),
-    );
-  }
+/// [syncedAt] is when the phone last got this from the server. Throws
+/// [FormatException] for a level this app does not know.
+AlertStatus alertFromDisaster({
+  required String hazardType,
+  required String level,
+  String? message,
+  DateTime? syncedAt,
+}) {
+  final alertLevel = AlertLevel.values.where((l) => l.name == level).firstOrNull;
+  if (alertLevel == null) throw FormatException('Unknown alert level "$level"');
 
-  /// Sample values for checking how each level looks. Not used in the app.
+  final quiet = hazardType == 'none' || alertLevel == AlertLevel.normal;
+  final effective = hazardType == 'none' ? AlertLevel.normal : alertLevel;
+  final text = message?.trim();
+  return AlertStatus(
+    level: effective,
+    headline: quiet
+        ? 'No active alert'
+        : '${_hazardLabel(hazardType)} ${_levelWord(alertLevel)}',
+    detail: (text == null || text.isEmpty) ? effective.shortAdvice : text,
+    source: 'Janiuay MDRRMO',
+    updatedAt: syncedAt,
+    hazardType: hazardType,
+  );
+}
+
+String _hazardLabel(String hazard) =>
+    hazard.isEmpty ? hazard : hazard[0].toUpperCase() + hazard.substring(1);
+
+String _levelWord(AlertLevel level) => switch (level) {
+      AlertLevel.normal => 'normal',
+      AlertLevel.advisory => 'advisory',
+      AlertLevel.warning => 'warning',
+      AlertLevel.evacuate => 'evacuation',
+    };
+
+/// What the banner says before this phone has ever reached the server. It does
+/// not claim that all is well, because it does not know.
+AlertStatus alertNotYetSynced() => const AlertStatus(
+      level: AlertLevel.normal,
+      headline: 'No alert information yet',
+      detail: 'This phone has not connected to SmartEvac yet, so it cannot '
+          'show the current alert. Always follow the Janiuay MDRRMO and '
+          'PAGASA for official warnings.',
+      source: 'Not yet connected',
+    );
+
+/// Sample values for checking how each level looks. Not used in the app.
+abstract final class AlertSource {
   static AlertStatus sample(AlertLevel level) => AlertStatus(
         level: level,
         headline: switch (level) {

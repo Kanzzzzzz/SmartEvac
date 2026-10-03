@@ -12,7 +12,8 @@ class RankedCenter {
   final double? distanceMeters;
 }
 
-/// Orders [centers] for a resident who needs shelter:
+/// Orders [centers] for a resident who needs shelter. Non-shelters are dropped
+/// first, whatever the caller passed in (see [ShelterFilter.shelters]):
 ///
 /// 1. Centers that can take people ([EvacuationCenter.isAvailable]) come first,
 ///    Full and Closed ones after them.
@@ -29,7 +30,7 @@ List<RankedCenter> rankCenters(
 }) {
   const distance = Distance();
   final ranked = <RankedCenter>[];
-  for (final center in centers) {
+  for (final center in centers.shelters) {
     if (onlyAvailable && !center.isAvailable) continue;
     final position = positionOf(center);
     final meters = (from != null && position != null)

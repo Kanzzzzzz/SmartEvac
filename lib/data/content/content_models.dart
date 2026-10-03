@@ -210,7 +210,8 @@ class Hotline {
   final LocalizedText name;
   final LocalizedText detail;
 
-  /// Digits (and an optional leading +) to dial.
+  /// The number as it is shown and written in the JSON, for example
+  /// `0930 920 0205`. What is dialed is [telUri]'s +63 form of it.
   final String number;
 
   factory Hotline.fromJson(Map<String, dynamic> json) {
@@ -229,7 +230,11 @@ class Hotline {
 
 /// Everything in `assets/content/hotlines.json`.
 class HotlinesContent {
-  const HotlinesContent({required this.national, required this.local});
+  const HotlinesContent({
+    required this.national,
+    required this.local,
+    this.helpId,
+  });
 
   /// Numbers that work anywhere in the Philippines.
   final List<Hotline> national;
@@ -237,10 +242,19 @@ class HotlinesContent {
   /// Numbers for Janiuay, added by the MDRRMO.
   final List<Hotline> local;
 
-  List<Hotline> get all => [...national, ...local];
+  /// The id of the hotline behind the Help button.
+  final String? helpId;
 
-  factory HotlinesContent.fromJson(Map<String, dynamic> json) =>
-      HotlinesContent(
+  /// Every number, the Janiuay ones first (the MDRRMO leads), then national.
+  List<Hotline> get all => [...local, ...national];
+
+  /// The number the Help button calls: the MDRRMO. Null when none is set.
+  Hotline? get helpHotline =>
+      all.where((h) => h.id == helpId).firstOrNull;
+
+  factory HotlinesContent.fromJson(Map<String, dynamic> json) {
+    final content = HotlinesContent(
+        helpId: json['help'] as String?,
         national: [
           for (final h in (json['national'] as List? ?? const []))
             Hotline.fromJson(h as Map<String, dynamic>),
@@ -250,4 +264,9 @@ class HotlinesContent {
             Hotline.fromJson(h as Map<String, dynamic>),
         ],
       );
+    if (content.helpId != null && content.helpHotline == null) {
+      throw FormatException('help hotline ${content.helpId} is not listed');
+    }
+    return content;
+  }
 }
